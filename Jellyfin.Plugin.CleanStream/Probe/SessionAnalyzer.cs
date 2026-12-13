@@ -123,7 +123,9 @@ public static class SessionAnalyzer
         var stalled = !paused && !ended && PositionStuck(reports);
 
         // Behind a local proxy, server-side speed is the hand-off to the proxy.
-        var behindProxy = deliveries.Any(e => Str(e, "remote") is "127.0.0.1" or "::1" && !string.IsNullOrEmpty(Str(e, "forwardedFor")));
+        // viaProxy is recorded before the address is hashed; the address test reads events kept with real addresses.
+        var behindProxy = deliveries.Any(e => Bool(e, "viaProxy") == true
+            || (Str(e, "remote") is "127.0.0.1" or "::1" && !string.IsNullOrEmpty(Str(e, "forwardedFor"))));
         var segMbps = segReqs.Where(r => r.Ms > 0 && r.Bytes > 100_000).Select(r => r.Bytes * 8 / 1e3 / r.Ms).OrderBy(x => x).ToList();
         double? medianMbps = segMbps.Count > 0 ? Math.Round(segMbps[segMbps.Count / 2], 1) : null;
 

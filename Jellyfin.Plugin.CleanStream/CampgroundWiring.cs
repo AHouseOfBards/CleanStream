@@ -47,7 +47,7 @@ public sealed class CampgroundWiring : IHostedService
             });
 
             // Off the start path: reading two weeks of logs must not delay Jellyfin.
-            _ = Task.Run(SweepAsync, CancellationToken.None);
+            _ = Task.Run(StartupFilesAsync, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -58,6 +58,28 @@ public sealed class CampgroundWiring : IHostedService
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private async Task StartupFilesAsync()
+    {
+        try
+        {
+            // Logs from 0.1–0.2 hold addresses in clear; hash them once the shared key folder is known.
+            if (ProbeLog.Config?.StoreRealAddresses != true && ProbeLog.Folder is { } folder)
+            {
+                var n = ProbeLogFiles.ProtectAddresses(folder, Addresses.ServerHash);
+                if (n > 0)
+                {
+                    _logger.LogInformation("CleanStream: hashed the addresses in {Count} older probe log lines", n);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "CleanStream: couldn't hash the addresses in older probe logs; trying again at the next start");
+        }
+
+        await SweepAsync().ConfigureAwait(false);
+    }
 
     private async Task SweepAsync()
     {

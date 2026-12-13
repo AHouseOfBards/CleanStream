@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Campground.Shared.Privacy;
 using System.Threading.Channels;
 using Jellyfin.Plugin.CleanStream.Configuration;
 using Microsoft.Extensions.Logging;
@@ -15,11 +16,6 @@ namespace Jellyfin.Plugin.CleanStream.Probe;
 /// </summary>
 public sealed class ProbeLog : IDisposable
 {
-    // Not \b: JSON writes & as &, so "&ApiKey=" has a digit right before the name and \b never matches.
-    private static readonly Regex Secrets = new(
-        @"(?i)(?<![a-z])(api_?key|access_?token|token|x-emby-token|x-mediabrowser-token)(=(?:\\u0022|"")?|"":\s*""|\\u0022:\\u0022|:\s*)[^&""\s\\]+",
-        RegexOptions.Compiled);
-
     private const int ImageMemoryLimit = 500;
     private readonly ConcurrentQueue<JsonObject> _recent = new();
 
@@ -67,6 +63,7 @@ public sealed class ProbeLog : IDisposable
             var now = DateTime.UtcNow;
             data["t"] = now.ToString("O");
             data["kind"] = kind;
+            Addresses.Protect(data, Addresses.ServerHash, Config?.StoreRealAddresses == true);
             var line = Redact(data.ToJsonString());
             _stats.GetOrAdd("recorded:" + kind, _ => new HookStat()).Hit();
             if (!_disk.Writer.TryWrite((now.Date, line)))
@@ -173,8 +170,13 @@ public sealed class ProbeLog : IDisposable
         (e["t"] as JsonValue)?.GetValue<string>() is { } s
         && DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
 
-    /// <summary>Removes API keys and tokens from any text (URLs, query strings, JSON).</summary>
-    public static string Redact(string? text) => text is null ? string.Empty : Secrets.Replace(text, m => m.Groups[1].Value + m.Groups[2].Value + "REDACTED");
+    /// <summary>
+    /// Removes keys, tokens, passwords, PINs and e-mail addresses from any text (URLs, query strings, JSON).
+    /// CleanStream's own pattern, which shared's started from, missed a key inside a camelCase name ("apiToken",
+    /// Coordination #61) and every key it didn't list. Addresses are left to <see cref="Addresses"/>, which keeps
+    /// them apart without storing them.
+    /// </summary>
+    public static string Redact(string? text) => text is null ? string.Empty : Redactor.Redact(text, maskAddresses: false);
 
     /// <summary>Turns any object into JSON for the log, capped in size; never throws.</summary>
     public static JsonNode? ToNode(object? value, int maxChars = 65536)

@@ -62,6 +62,57 @@ public static class ProbeLogFiles
         return removed;
     }
 
+    /// <summary>
+    /// Replaces the addresses in log files written before they were hashed (0.1–0.2 kept them in clear). Only lines
+    /// that change are re-serialised, a file with none is left untouched, and the last-write time is kept for
+    /// retention. Returns how many lines changed.
+    /// </summary>
+    public static int ProtectAddresses(string folder, Func<System.Net.IPAddress, string> hash)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return 0;
+        }
+
+        var changed = 0;
+        lock (FileLock)
+        {
+            foreach (var f in Directory.GetFiles(folder, "*.jsonl"))
+            {
+                var lines = File.ReadAllLines(f);
+                var fileChanged = 0;
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    if (Parse(lines[i]) is not { } e || !Addresses.Fields.Any(e.ContainsKey))
+                    {
+                        continue;
+                    }
+
+                    var before = Addresses.Fields.Select(k => Text(e, k)).ToArray();
+                    Addresses.Protect(e, hash, keepReal: false);
+                    if (!Addresses.Fields.Select(k => Text(e, k)).SequenceEqual(before))
+                    {
+                        lines[i] = e.ToJsonString();
+                        fileChanged++;
+                    }
+                }
+
+                if (fileChanged == 0)
+                {
+                    continue;
+                }
+
+                changed += fileChanged;
+                var lastWrite = File.GetLastWriteTimeUtc(f);
+                File.WriteAllLines(f + ".tmp", lines);
+                File.Move(f + ".tmp", f, true);
+                File.SetLastWriteTimeUtc(f, lastWrite);
+            }
+        }
+
+        return changed;
+    }
+
     /// <summary>Every user id the log files in <paramref name="folder"/> hold, once each.</summary>
     public static IReadOnlyCollection<Guid> UserIds(string folder)
     {

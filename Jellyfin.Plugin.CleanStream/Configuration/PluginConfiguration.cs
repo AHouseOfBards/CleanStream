@@ -32,6 +32,19 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Full device profile each app sends with PlaybackInfo (large; log file only).</summary>
     public bool RecordDeviceProfiles { get; set; } = true;
 
+    /// <summary>
+    /// Keep viewers' real IP addresses in the log, for troubleshooting. Off: each address is stored as a keyed hash
+    /// that only matches on this server (decision G6).
+    /// </summary>
+    public bool StoreRealAddresses { get; set; }
+
+    /// <summary>
+    /// "Only manage these users": Jellyfin user ids (any format Guid.Parse reads). Empty means every user is in scope.
+    /// A Bonfire profile follows its main account. Watching and incident capture cover everyone; anything that
+    /// changes playback covers only these users.
+    /// </summary>
+    public string[] ManagedUserIds { get; set; } = Array.Empty<string>();
+
     /// <summary>Days of probe log files to keep in the plugin's data folder.</summary>
     public int ProbeLogDays { get; set; } = 14;
 
