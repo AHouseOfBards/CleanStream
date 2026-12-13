@@ -9,6 +9,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/AHouseOfBards/Campground-Jellyfin/main/images/cleanstream.png",
         "versions":  [
                          {
+                             "version":  "0.4.2.0",
+                             "changelog":  "The Overview tab now warns when an old BetterPlay copy is still installed and running. It takes CleanStream\u0027s settings, so uninstall it under Dashboard \u003e Plugins and restart.",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://github.com/AHouseOfBards/CleanStream/releases/download/v0.4.2.0/cleanstream_0.4.2.0.zip",
+                             "checksum":  "d6392847ce4c35f72fdebce4abfbd265",
+                             "timestamp":  "2026-12-13T03:07:27Z"
+                         },
+                         {
                              "version":  "0.4.1.0",
                              "changelog":  "With nobody ticked under Only manage these users, CleanStream now changes nothing for anyone (it used to mean everyone)\nRemoved the \"Also on TV apps\" setting: LG and Samsung TV apps use their own player, so it never did anything",
                              "targetAbi":  "12.0.0.0",
