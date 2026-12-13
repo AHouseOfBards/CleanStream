@@ -138,12 +138,19 @@ public sealed class ProbeLog : IDisposable
     /// </summary>
     public int RemoveUser(Guid userId, string? userName)
     {
-        DropFromMemory(_recent, ref _recentCount, userId, userName);
-        DropFromMemory(_recentImages, ref _recentImageCount, userId, userName);
+        var sessions = new HashSet<string>(
+            _recent.Where(e => ProbeLogFiles.MatchesUser(e, userId, userName)).Select(ProbeLogFiles.SessionOf).OfType<string>(),
+            StringComparer.Ordinal);
+        DropFromMemory(_recent, ref _recentCount, userId, userName, sessions);
+        DropFromMemory(_recentImages, ref _recentImageCount, userId, userName, sessions);
+        UserRemoved?.Invoke(userId, userName, sessions);
         return Folder is { } folder ? ProbeLogFiles.RemoveUser(folder, userId, userName) : 0;
     }
 
-    private static void DropFromMemory(ConcurrentQueue<JsonObject> queue, ref int count, Guid userId, string? userName)
+    /// <summary>Raised after a user's events leave memory, so other in-memory copies (incidents) can follow.</summary>
+    public event Action<Guid, string?, IReadOnlySet<string>>? UserRemoved;
+
+    private static void DropFromMemory(ConcurrentQueue<JsonObject> queue, ref int count, Guid userId, string? userName, IReadOnlySet<string> sessions)
     {
         // A ConcurrentQueue can't remove from the middle: take everything out and put back what stays. An event
         // written meanwhile is taken out and put back too, so nothing new is lost.
@@ -152,7 +159,7 @@ public sealed class ProbeLog : IDisposable
         while (queue.TryDequeue(out var e))
         {
             taken++;
-            if (!ProbeLogFiles.MatchesUser(e, userId, userName))
+            if (!ProbeLogFiles.BelongsTo(e, userId, userName, sessions))
             {
                 kept.Add(e);
             }

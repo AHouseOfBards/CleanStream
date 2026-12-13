@@ -28,6 +28,25 @@ public static class ProbeLogFiles
     }
 
     /// <summary>
+    /// The user's own line, or a line of one of the user's play sessions. Segment and PlaybackInfo lines from before
+    /// 0.3 carry no user, only the session.
+    /// </summary>
+    public static bool BelongsTo(JsonObject e, Guid userId, string? userName, IReadOnlySet<string> sessions)
+        => MatchesUser(e, userId, userName) || (SessionOf(e) is { } s && sessions.Contains(s));
+
+    /// <summary>The play session an event belongs to: its own field, or the PlaybackInfo answer's.</summary>
+    public static string? SessionOf(JsonObject e)
+    {
+        var s = Text(e, "playSessionId");
+        if (string.IsNullOrEmpty(s) && e["response"] is JsonObject r)
+        {
+            s = Text(r, "playSessionId");
+        }
+
+        return string.IsNullOrEmpty(s) ? null : s;
+    }
+
+    /// <summary>
     /// Removes the user's events from every log file in <paramref name="folder"/> and returns how many went. A file
     /// with none of them is left untouched. Lines that don't parse are kept: they can't be shown to belong to anyone.
     /// </summary>
@@ -41,10 +60,25 @@ public static class ProbeLogFiles
         var removed = 0;
         lock (FileLock)
         {
-            foreach (var f in Directory.GetFiles(folder, "*.jsonl"))
+            var files = Directory.GetFiles(folder, "*.jsonl");
+
+            // First pass: the user's play sessions, from every day, since a session can cross midnight.
+            var sessions = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var f in files)
+            {
+                foreach (var line in File.ReadLines(f))
+                {
+                    if (Parse(line) is { } e && MatchesUser(e, userId, userName) && SessionOf(e) is { } s)
+                    {
+                        sessions.Add(s);
+                    }
+                }
+            }
+
+            foreach (var f in files)
             {
                 var lines = File.ReadAllLines(f);
-                var keep = lines.Where(l => !(Parse(l) is { } e && MatchesUser(e, userId, userName))).ToList();
+                var keep = lines.Where(l => !(Parse(l) is { } e && BelongsTo(e, userId, userName, sessions))).ToList();
                 if (keep.Count == lines.Length)
                 {
                     // Not rewritten: retention deletes by last-write time, and a rewrite would keep an old day alive.

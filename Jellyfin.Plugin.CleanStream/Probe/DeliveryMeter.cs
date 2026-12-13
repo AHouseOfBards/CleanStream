@@ -104,6 +104,8 @@ public sealed class DeliveryMeterStartupFilter : IStartupFilter
                 ["playSessionId"] = q["PlaySessionId"].ToString(),
                 ["mediaSourceId"] = q["MediaSourceId"].ToString(),
                 ["deviceId"] = q["DeviceId"].ToString(),
+                // Set by Jellyfin's authentication further down the pipeline, by the time the response is done.
+                ["userId"] = Campground.Shared.Security.AccessChecks.UserId(context.User)?.ToString("N"),
                 // HLS segment number and container (ts / mp4), to see how far ahead each app buffers.
                 ["segment"] = segment.Success && int.TryParse(segment.Groups[1].Value, out var n) ? n : null,
                 ["segmentContainer"] = segment.Success ? segment.Groups[2].Value : null,
