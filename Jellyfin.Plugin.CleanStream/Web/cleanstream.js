@@ -62,6 +62,17 @@
   C.ready(function () { C.safe(ID, load); });
   if (typeof C.on === 'function') {
     C.on('user', function () { C.safe(ID, load); });
+    // Asked again on every page change (at most every 5 s), so a setting changed on the dashboard reaches the next
+    // play without reloading Jellyfin. Loading once per page load left a real test in Watch only after Mode was
+    // set to On in the same tab.
+    var lastRoute = 0;
+    C.on('route', function () {
+      var now = Date.now();
+      if (now - lastRoute >= 5000) {
+        lastRoute = now;
+        C.safe(ID, load);
+      }
+    });
   }
 
   // ── Finding hls.js ──────────────────────────────────────────────────
