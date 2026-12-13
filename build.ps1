@@ -94,7 +94,11 @@ if ($LASTEXITCODE -eq 0) {
     # A re-run after a failed push: replace the zip so it matches the checksum just written.
     & $gh release upload "v$Version" $zip --repo $repo --clobber
 } else {
-    & $gh release create "v$Version" $zip --repo $repo --title "CleanStream $Version" --notes $Changelog --prerelease
+    # Notes from a file: Windows PowerShell mangles double quotes in native arguments, and 0.4.1.0's changelog
+    # ("Also on TV apps") made gh fail.
+    $notes = Join-Path $out 'notes.md'
+    [IO.File]::WriteAllText($notes, $Changelog, (New-Object Text.UTF8Encoding $false))
+    & $gh release create "v$Version" $zip --repo $repo --title "CleanStream $Version" --notes-file $notes --prerelease
 }
 if ($LASTEXITCODE) { throw "release failed" }
 
