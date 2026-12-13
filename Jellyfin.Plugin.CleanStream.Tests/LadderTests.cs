@@ -315,6 +315,56 @@ public class LadderTests
         Assert.True((string?)Assert.Single(events).Data["skipped"] is { Length: > 0 });
     }
 
+    [Fact]
+    public async Task A_playlist_too_big_to_be_jellyfins_is_passed_on_unread()
+    {
+        var (rw, events) = Rewriter(CleanStreamMode.On, managed: true);
+        var ctx = Request("/videos/abc/master.m3u8", Chrome);
+        var big = Master + string.Concat(Enumerable.Repeat("#EXT-X-COMMENT:" + new string('x', 1000) + "\n", 300));
+
+        await rw.Invoke(ctx, () => Jellyfin(ctx, big));
+
+        Assert.Equal(big, Body(ctx));
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public async Task An_error_while_planning_sends_jellyfins_playlist()
+    {
+        var config = new PluginConfiguration { Mode = CleanStreamMode.On, Ladder = true };
+        var rw = new MasterPlaylistRewriter(
+            (_, _) => { },
+            () => config,
+            (_, _) => Task.FromResult(true),
+            () => throw new InvalidOperationException("encoding options unreadable"));
+        var ctx = Request("/videos/abc/master.m3u8", Chrome);
+
+        await rw.Invoke(ctx, () => Jellyfin(ctx, Master));
+
+        Assert.Equal(Master, Body(ctx));
+        Assert.Equal(Encoding.UTF8.GetByteCount(Master), ctx.Response.ContentLength);
+    }
+
+    [Fact]
+    public async Task A_managed_check_that_hangs_counts_as_not_managed()
+    {
+        var events = new List<(string, JsonObject)>();
+        var config = new PluginConfiguration { Mode = CleanStreamMode.On, Ladder = true };
+        var never = new TaskCompletionSource<bool>();
+        var rw = new MasterPlaylistRewriter(
+            (k, d) => events.Add((k, d)),
+            () => config,
+            (_, _) => never.Task,
+            () => new EncodingOptions { AllowHevcEncoding = true, EnableTonemapping = true });
+        var ctx = Request("/videos/abc/master.m3u8", Chrome);
+
+        var invoke = rw.Invoke(ctx, () => Jellyfin(ctx, Master));
+        Assert.Same(invoke, await Task.WhenAny(invoke, Task.Delay(TimeSpan.FromSeconds(3))));
+
+        Assert.Equal(Master, Body(ctx));
+        Assert.Empty(events);
+    }
+
     // ---- the dashboard ----
 
     [Fact]
