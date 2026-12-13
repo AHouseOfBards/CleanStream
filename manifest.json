@@ -1,0 +1,21 @@
+[
+    {
+        "category":  "General",
+        "guid":  "575fdaea-52dd-4363-a84b-69c5c52daded",
+        "name":  "CleanStream",
+        "description":  "Playback for Jellyfin. Starts fast, plays the original file when the connection allows it, and changes quality smoothly when it doesn\u0027t. Beta: watches and diagnoses playback, and changes nothing yet.",
+        "overview":  "Playback for Jellyfin (beta).",
+        "owner":  "AHouseOfBards",
+        "imageUrl":  "https://raw.githubusercontent.com/AHouseOfBards/Campground-Jellyfin/main/images/cleanstream.png",
+        "versions":  [
+                         {
+                             "version":  "0.3.0.0",
+                             "changelog":  "Says why a video transcodes and what would let it play directly\nFinds playback problems (stalls, errors, slow or failed starts) and keeps what happened around each one\nShows how long each step of starting a video took\nRemembers which version played cleanly on each app\nSettings: pick which users CleanStream manages; Bonfire profiles follow their main account\nKeeps hashed addresses instead of real IPs, unless you turn that on\nDeleting a user now removes all of their playback from the log\nHides more secrets in the log: passwords, PINs, e-mail addresses\nNew dashboard tabs: Sessions, Incidents, Events, Settings",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://github.com/AHouseOfBards/CleanStream/releases/download/v0.3.0.0/cleanstream_0.3.0.0.zip",
+                             "checksum":  "156f9cf9a877fb0abc1514b0d01e8e8e",
+                             "timestamp":  "2026-12-13T02:04:58Z"
+                         }
+                     ]
+    }
+]
