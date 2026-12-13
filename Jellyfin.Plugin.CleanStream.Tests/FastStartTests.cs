@@ -100,6 +100,7 @@ public class FastStartTests
             ("over http", s => s.MediaSource.Protocol = MediaProtocol.Http),
             ("live stream id", s => s.MediaSource.LiveStreamId = "abc"),
             ("endless", s => s.MediaSource.IsInfiniteStream = true),
+            ("no running time", s => s.RunTimeTicks = null),
             ("own probe time", s => s.MediaSource.AnalyzeDurationMs = 3000),
             ("ts container", s => s.MediaSource.Container = "ts"),
             ("no video details", s => s.VideoStream = null!),
@@ -270,6 +271,28 @@ public class FastStartTests
         Assert.Equal(new[] { "ping ps1", "kill dev1 ps1", "get ps1", "get out.m3u8", "begin out.m3u8", "lock out.m3u8" }, inner.Calls);
     }
 
+    // ---- the dashboard ----
+
+    [Fact]
+    public void The_latest_stream_change_shows_on_its_session_even_before_playback_reports()
+    {
+        var t0 = new DateTime(2026, 12, 13, 12, 0, 0, DateTimeKind.Utc);
+        var events = new List<JsonObject>
+        {
+            new() { ["kind"] = "stream", ["t"] = t0.ToString("O"), ["playSessionId"] = "ps", ["change"] = "probe", ["action"] = "apply", ["probeSecFrom"] = 200.0, ["probeSecTo"] = 5.0 },
+            new() { ["kind"] = "stream", ["t"] = t0.AddSeconds(1).ToString("O"), ["playSessionId"] = "other", ["change"] = "probe", ["action"] = "watch", ["skipped"] = "live" },
+            new() { ["kind"] = "progress", ["t"] = t0.AddSeconds(3).ToString("O"), ["playSessionId"] = "ps", ["positionTicks"] = 0L, ["client"] = "Jellyfin Web", ["device"] = "Chrome", ["playMethod"] = "Transcode" },
+            new() { ["kind"] = "stream", ["t"] = t0.AddSeconds(60).ToString("O"), ["playSessionId"] = "ps", ["change"] = "probe", ["action"] = "apply", ["skipped"] = "failed, retried the stock way" },
+        };
+
+        var sessions = Probe.SessionAnalyzer.Summarize(events, t0.AddSeconds(65)).OfType<JsonObject>().ToList();
+
+        var ps = sessions.Single(s => (string?)s["playSessionId"] == "ps");
+        Assert.Equal("failed, retried the stock way", (string?)Assert.IsType<JsonObject>(ps["stream"])["skipped"]);
+        var other = sessions.Single(s => (string?)s["playSessionId"] == "other");
+        Assert.Equal("live", (string?)Assert.IsType<JsonObject>(other["stream"])["skipped"]);
+    }
+
     // ---- registration ----
 
     [Fact]
@@ -332,6 +355,7 @@ public class FastStartTests
         {
             Request = new VideoRequestDto { DeviceId = "dev1", PlaySessionId = "ps1" },
             IsInputVideo = true,
+            RunTimeTicks = TimeSpan.FromMinutes(181).Ticks,
             MediaSource = new MediaSourceInfo
             {
                 Id = "src1",
