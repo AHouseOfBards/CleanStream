@@ -36,14 +36,24 @@ $md5 = (Get-FileHash $zip -Algorithm MD5).Hash.ToLower()
 
 if (-not $Publish) { return }
 
+# git and gh write progress to stderr, and Windows PowerShell turns that into a terminating error under 'Stop' (the
+# first run died on "couldn't find remote ref beta"). From here every native call is checked by its exit code.
+$ErrorActionPreference = 'Continue'
+
 # The beta branch in its own worktree, so the working copy on main is never touched.
 $tree = Join-Path $PSScriptRoot 'artifacts\beta-branch'
 if (Test-Path $tree) { & $git worktree remove --force $tree; Remove-Item $tree -Recurse -Force -ErrorAction SilentlyContinue }
-& $git fetch origin beta 2>$null
+& $git worktree prune
+& $git ls-remote --exit-code --heads origin beta | Out-Null
 if ($LASTEXITCODE -eq 0) {
+    & $git fetch origin beta
+    if ($LASTEXITCODE) { throw "couldn't fetch the beta branch" }
     & $git worktree add -B beta $tree origin/beta
 } else {
-    # First release on this channel: a branch holding only the manifest.
+    # First release on this channel: a branch holding only the manifest. A failed earlier run may have left a local
+    # beta branch that never reached GitHub; it's dropped, since --orphan -B won't reset an existing branch.
+    & $git show-ref --verify --quiet refs/heads/beta
+    if ($LASTEXITCODE -eq 0) { & $git branch -D beta }
     & $git worktree add --orphan -b beta $tree
 }
 if ($LASTEXITCODE) { throw "couldn't open the beta branch" }
@@ -79,13 +89,24 @@ $null = $json | ConvertFrom-Json  # a manifest that doesn't parse never leaves t
 [IO.File]::WriteAllText($manifestPath, $json, (New-Object Text.UTF8Encoding $false))
 "manifest.json updated ($(@($plugin.versions).Count) version(s))"
 
-& $gh release create "v$Version" $zip --repo $repo --title "CleanStream $Version" --notes $Changelog --prerelease
+& $gh release view "v$Version" --repo $repo *> $null
+if ($LASTEXITCODE -eq 0) {
+    # A re-run after a failed push: replace the zip so it matches the checksum just written.
+    & $gh release upload "v$Version" $zip --repo $repo --clobber
+} else {
+    & $gh release create "v$Version" $zip --repo $repo --title "CleanStream $Version" --notes $Changelog --prerelease
+}
 if ($LASTEXITCODE) { throw "release failed" }
 
-& $git -C $tree add manifest.json
+# The pre-push hook runs tools/guard-public.sh from the branch being pushed, with that branch's settings. Without a
+# copy here it can't run (the first publish failed on exactly that), and without the conf it would skip the IP check.
+$null = New-Item -ItemType Directory -Force (Join-Path $tree 'tools')
+Copy-Item tools\guard-public.sh, tools\guard-public.conf (Join-Path $tree 'tools') -Force
+& $git -C $tree add manifest.json tools/guard-public.sh tools/guard-public.conf
 & $git -C $tree diff --cached --quiet
 if ($LASTEXITCODE) {
-    & $git -C $tree commit -m "Beta $Version"
+    & $git -C $tree commit -m "Beta $Version" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    if ($LASTEXITCODE) { throw "commit failed" }
     & $git -C $tree push -u origin beta
     if ($LASTEXITCODE) { throw "push failed" }
 } else {
