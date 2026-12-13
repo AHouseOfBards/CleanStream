@@ -24,11 +24,6 @@ Routes ignore case. Paths are written in lowercase here.
 | GET | /cleanstream/setup-checks | admin | The setup check, worst first. |
 | GET | /cleanstream/logs | admin | The probe log files, newest first. |
 | GET | /cleanstream/logs/{name} | admin | Downloads one day's probe log (`yyyy-MM-dd.jsonl`). |
-| GET | /betterplay/status | admin | Deprecated: use `GET /cleanstream/status`. |
-| GET | /betterplay/probe | admin | Deprecated: use `GET /cleanstream/events`. |
-| GET | /betterplay/sessions | admin | Deprecated: use `GET /cleanstream/sessions`. |
-| POST | /betterplay/clear | admin | Deprecated: use `DELETE /cleanstream/events`. |
-| GET | /betterplay/logs/{name} | admin | Deprecated: use `GET /cleanstream/logs/{name}`. |
 
 `admin` means a Jellyfin administrator, or an API key from **Dashboard → API Keys**.
 
@@ -74,7 +69,7 @@ None yet. The dashboard reads `/cleanstream/status` and `/cleanstream/sessions` 
 ## Stability
 
 - Fields keep their type and meaning within API version 1. Ignore fields you don't know, and don't rely on their order.
-- Before 1.0 a minor release may remove a deprecated route. The `/betterplay/` routes go in 0.4.
+- Before 1.0 a minor release may remove a deprecated route. 0.4 removed the `/betterplay/` routes from the probe releases.
 - `features` in `/cleanstream/info` is empty: no client needs anything from CleanStream before sign-in.
 
 ## Privacy

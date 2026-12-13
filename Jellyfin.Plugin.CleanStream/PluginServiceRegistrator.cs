@@ -21,7 +21,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<SessionWatcher>();
         serviceCollection.AddSingleton<IncidentService>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<IncidentService>());
-        serviceCollection.AddTransient<Api.CleanStreamController>();
         serviceCollection.AddScoped<PlaybackInfoProbe>();
         serviceCollection.Configure<MvcOptions>(o => o.Filters.AddService<PlaybackInfoProbe>());
         serviceCollection.AddTransient<IStartupFilter, DeliveryMeterStartupFilter>();

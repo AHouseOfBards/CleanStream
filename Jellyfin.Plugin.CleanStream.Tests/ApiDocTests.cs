@@ -62,6 +62,17 @@ public class ApiDocTests
         }
     }
 
+    // The probe releases' /BetterPlay/ routes were kept through 0.3 only (docs/api.md "Stability"). Every route lives
+    // under /cleanstream/ from 0.4.
+    [Fact]
+    public void Every_route_is_under_cleanstream()
+    {
+        var built = BuiltRoutes();
+        Assert.NotEmpty(built);
+        var outside = built.Where(r => !r.Split(' ')[1].StartsWith("/cleanstream/", StringComparison.Ordinal)).ToList();
+        Assert.True(outside.Count == 0, "Not under /cleanstream/: " + string.Join("; ", outside));
+    }
+
     // "GET /cleanstream/status admin", one per action, from the controllers' attributes.
     private static HashSet<string> BuiltRoutes()
     {
