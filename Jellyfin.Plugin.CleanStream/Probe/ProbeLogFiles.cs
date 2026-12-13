@@ -1,0 +1,102 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Jellyfin.Plugin.CleanStream.Probe;
+
+/// <summary>
+/// What the probe log keeps about a user, on disk: which users are in it, and removing one. Campground.Shared's
+/// UserDataCleanup calls this when a Jellyfin user is deleted, and its start-up sweep catches a deletion CleanStream
+/// missed. Every file write in the probe folder holds <see cref="FileLock"/>, so a rewrite never races the log writer.
+/// </summary>
+public static class ProbeLogFiles
+{
+    /// <summary>Held by every write to the probe folder: the log writer, redaction, retention and user removal.</summary>
+    public static readonly object FileLock = new();
+
+    /// <summary>
+    /// Whether an event belongs to the user: by <c>userId</c>, or by name for lines from before the id was recorded
+    /// (names compare ignoring case, as Jellyfin's do).
+    /// </summary>
+    public static bool MatchesUser(JsonObject e, Guid userId, string? userName)
+    {
+        if (Text(e, "userId") is { } id && Guid.TryParse(id, out var g))
+        {
+            return g == userId;
+        }
+
+        return !string.IsNullOrEmpty(userName) && string.Equals(Text(e, "user"), userName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Removes the user's events from every log file in <paramref name="folder"/> and returns how many went. A file
+    /// with none of them is left untouched. Lines that don't parse are kept: they can't be shown to belong to anyone.
+    /// </summary>
+    public static int RemoveUser(string folder, Guid userId, string? userName)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return 0;
+        }
+
+        var removed = 0;
+        lock (FileLock)
+        {
+            foreach (var f in Directory.GetFiles(folder, "*.jsonl"))
+            {
+                var lines = File.ReadAllLines(f);
+                var keep = lines.Where(l => !(Parse(l) is { } e && MatchesUser(e, userId, userName))).ToList();
+                if (keep.Count == lines.Length)
+                {
+                    // Not rewritten: retention deletes by last-write time, and a rewrite would keep an old day alive.
+                    continue;
+                }
+
+                removed += lines.Length - keep.Count;
+                var lastWrite = File.GetLastWriteTimeUtc(f);
+                File.WriteAllLines(f + ".tmp", keep);
+                File.Move(f + ".tmp", f, true);
+                File.SetLastWriteTimeUtc(f, lastWrite);
+            }
+        }
+
+        return removed;
+    }
+
+    /// <summary>Every user id the log files in <paramref name="folder"/> hold, once each.</summary>
+    public static IReadOnlyCollection<Guid> UserIds(string folder)
+    {
+        var ids = new HashSet<Guid>();
+        if (!Directory.Exists(folder))
+        {
+            return ids;
+        }
+
+        foreach (var f in Directory.GetFiles(folder, "*.jsonl"))
+        {
+            foreach (var line in File.ReadLines(f))
+            {
+                if (Parse(line) is { } e && Text(e, "userId") is { } id && Guid.TryParse(id, out var g))
+                {
+                    ids.Add(g);
+                }
+            }
+        }
+
+        return ids;
+    }
+
+    private static JsonObject? Parse(string line)
+    {
+        try
+        {
+            return JsonNode.Parse(line) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Text(JsonObject e, string name) =>
+        e[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+}

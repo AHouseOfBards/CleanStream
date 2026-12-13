@@ -71,7 +71,7 @@ public sealed class SessionWatcher : IHostedService
         }
     }
 
-    private static JsonObject Describe(PlaybackProgressEventArgs e)
+    public static JsonObject Describe(PlaybackProgressEventArgs e)
     {
         var s = e.Session;
         var o = new JsonObject
@@ -84,6 +84,8 @@ public sealed class SessionWatcher : IHostedService
             ["deviceId"] = e.DeviceId,
             ["remote"] = s?.RemoteEndPoint,
             ["user"] = s?.UserName,
+            // By id, so a deleted user's events can be found and removed (ProbeLogFiles.RemoveUser).
+            ["userId"] = s is null || s.UserId == Guid.Empty ? null : s.UserId.ToString("N"),
             ["itemId"] = e.Item?.Id.ToString("N"),
             ["item"] = e.Item?.Name,
             ["mediaSourceId"] = e.MediaSourceId,

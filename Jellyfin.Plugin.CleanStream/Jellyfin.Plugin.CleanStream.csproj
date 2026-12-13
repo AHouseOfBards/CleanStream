@@ -25,4 +25,8 @@
     <EmbeddedResource Include="Configuration\configPage.html" />
   </ItemGroup>
 
+  <!-- Campground.Shared, compiled in as internal code. Never edit the copy: change it in Campground-Coordination
+       shared/, then re-vendor (tools/vendor-shared.sh). -->
+  <Import Project="..\Campground.Shared\Campground.Shared.props" />
+
 </Project>

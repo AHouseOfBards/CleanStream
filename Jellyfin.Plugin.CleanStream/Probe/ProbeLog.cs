@@ -135,6 +135,40 @@ public sealed class ProbeLog : IDisposable
         }
     }
 
+    /// <summary>
+    /// Removes a deleted user's events from the log files and from memory. Called by Campground.Shared's
+    /// UserDataCleanup; throws on a disk error so the clean-up is retried at the next start.
+    /// </summary>
+    public int RemoveUser(Guid userId, string? userName)
+    {
+        DropFromMemory(_recent, ref _recentCount, userId, userName);
+        DropFromMemory(_recentImages, ref _recentImageCount, userId, userName);
+        return Folder is { } folder ? ProbeLogFiles.RemoveUser(folder, userId, userName) : 0;
+    }
+
+    private static void DropFromMemory(ConcurrentQueue<JsonObject> queue, ref int count, Guid userId, string? userName)
+    {
+        // A ConcurrentQueue can't remove from the middle: take everything out and put back what stays. An event
+        // written meanwhile is taken out and put back too, so nothing new is lost.
+        var taken = 0;
+        var kept = new List<JsonObject>();
+        while (queue.TryDequeue(out var e))
+        {
+            taken++;
+            if (!ProbeLogFiles.MatchesUser(e, userId, userName))
+            {
+                kept.Add(e);
+            }
+        }
+
+        foreach (var e in kept)
+        {
+            queue.Enqueue(e);
+        }
+
+        Interlocked.Add(ref count, kept.Count - taken);
+    }
+
     public static DateTime? ParseTime(JsonObject e) =>
         (e["t"] as JsonValue)?.GetValue<string>() is { } s
         && DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
@@ -244,8 +278,11 @@ public sealed class ProbeLog : IDisposable
         {
             if (Folder is { } folder)
             {
-                Directory.CreateDirectory(folder);
-                File.AppendAllLines(Path.Combine(folder, day.ToString("yyyy-MM-dd") + ".jsonl"), lines);
+                lock (ProbeLogFiles.FileLock)
+                {
+                    Directory.CreateDirectory(folder);
+                    File.AppendAllLines(Path.Combine(folder, day.ToString("yyyy-MM-dd") + ".jsonl"), lines);
+                }
             }
         }
         catch (Exception ex)
@@ -267,15 +304,18 @@ public sealed class ProbeLog : IDisposable
                 return;
             }
 
-            foreach (var f in Directory.GetFiles(folder, "*.jsonl"))
+            lock (ProbeLogFiles.FileLock)
             {
-                var text = File.ReadAllText(f);
-                var clean = Redact(text);
-                if (clean != text)
+                foreach (var f in Directory.GetFiles(folder, "*.jsonl"))
                 {
-                    File.WriteAllText(f + ".tmp", clean);
-                    File.Move(f + ".tmp", f, true);
-                    _logger.LogInformation("CleanStream probe: removed keys from {File}", Path.GetFileName(f));
+                    var text = File.ReadAllText(f);
+                    var clean = Redact(text);
+                    if (clean != text)
+                    {
+                        File.WriteAllText(f + ".tmp", clean);
+                        File.Move(f + ".tmp", f, true);
+                        _logger.LogInformation("CleanStream probe: removed keys from {File}", Path.GetFileName(f));
+                    }
                 }
             }
         }
@@ -295,11 +335,14 @@ public sealed class ProbeLog : IDisposable
             }
 
             var keep = Math.Clamp(Config?.ProbeLogDays ?? 14, 1, 365);
-            foreach (var f in Directory.GetFiles(folder, "*.jsonl"))
+            lock (ProbeLogFiles.FileLock)
             {
-                if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-keep))
+                foreach (var f in Directory.GetFiles(folder, "*.jsonl"))
                 {
-                    File.Delete(f);
+                    if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-keep))
+                    {
+                        File.Delete(f);
+                    }
                 }
             }
         }
