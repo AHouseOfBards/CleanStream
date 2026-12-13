@@ -46,9 +46,9 @@ public static class WebPlayer
         ["droppedFrames"] = (0, 10_000_000),
     };
 
-    public static BufferAction Decide(CleanStreamMode mode, bool managed, bool webBuffer, bool tvApps, bool isTv)
+    public static BufferAction Decide(CleanStreamMode mode, bool managed, bool webBuffer)
     {
-        if (mode == CleanStreamMode.Off || !managed || !webBuffer || (isTv && !tvApps))
+        if (mode == CleanStreamMode.Off || !managed || !webBuffer)
         {
             return BufferAction.Off;
         }
@@ -90,11 +90,6 @@ public static class WebPlayer
         if (Text(o, "hlsVersion") is { } ver && VersionText.IsMatch(ver))
         {
             r["hlsVersion"] = ver;
-        }
-
-        if (o["isTv"] is JsonValue tv && tv.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
-        {
-            r["isTv"] = tv.GetValue<bool>();
         }
 
         return r;

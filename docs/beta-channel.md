@@ -24,8 +24,10 @@ The beta records how each app asks for and plays video, finds playback problems 
 [the API](api.md) for what it records and how to read it.
 
 From 0.4 it can also give the web player a bigger buffer, so a short drop in the connection doesn't freeze the picture.
-That happens only when Mode is **On**, and only for the users ticked under **Only manage these users**. In **Watch
-only** (the default) it records what it would do and changes nothing. To keep it out of one browser, open Jellyfin
+That happens only when Mode is **On**, and only for the users ticked under **Only manage these users**. With nobody
+ticked, it changes nothing for anyone. In **Watch only** (the default) it records what it would do and changes
+nothing. It works in Chrome, Edge, Firefox and the Jellyfin Android app's web player. The TV apps use their own
+players, so they aren't affected. To keep it out of one browser, open Jellyfin
 once with `?campground=off:cleanstream` at the end of the address.
 
 ## Leaving

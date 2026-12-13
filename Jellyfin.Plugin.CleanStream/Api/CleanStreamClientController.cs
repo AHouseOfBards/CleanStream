@@ -35,14 +35,14 @@ public class CleanStreamClientController : ControllerBase
 
     /// <summary>What the script should do for this viewer on this kind of app.</summary>
     [HttpGet("client/config")]
-    public async Task<ActionResult<JsonObject>> Config([FromQuery] bool tv = false)
+    public async Task<ActionResult<JsonObject>> Config()
     {
         var c = Plugin.Instance?.Configuration;
         var action = BufferAction.Off;
         if (c is not null && AccessChecks.UserId(User) is { } userId)
         {
             var managed = await UserScope.IsManagedAsync(userId, HttpContext.RequestAborted).ConfigureAwait(false);
-            action = WebPlayer.Decide(c.Mode, managed, c.WebBuffer, c.WebBufferOnTvApps, tv);
+            action = WebPlayer.Decide(c.Mode, managed, c.WebBuffer);
         }
 
         return new JsonObject

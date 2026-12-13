@@ -14,8 +14,8 @@ public static class UserScope
     private static readonly ConcurrentDictionary<Guid, (Guid Main, DateTime Until)> MainCache = new();
 
     /// <summary>
-    /// The configured list. <c>null</c> means everyone (the list is empty). A list with entries but none that parse is
-    /// an empty set, not everyone: a typo must never widen the scope to every user.
+    /// The configured list. <c>null</c> when it is empty, which manages nobody. A list with entries but none that parse is
+    /// an empty set, so a typo manages nobody too.
     /// </summary>
     public static HashSet<Guid>? Parse(IEnumerable<string>? configured)
     {
@@ -44,12 +44,9 @@ public static class UserScope
     /// <summary>The rule itself, with the list and the main-account lookup passed in.</summary>
     public static async Task<bool> IsManagedAsync(Guid userId, HashSet<Guid>? list, Func<Guid, CancellationToken, Task<Guid>> mainAccountOf, CancellationToken ct)
     {
-        if (list is null)
-        {
-            return true;
-        }
-
-        if (userId == Guid.Empty || list.Count == 0)
+        // Nobody ticked means nobody (owner, 2026-12-12): the list is a beta gate, so an empty one keeps CleanStream
+        // out of everyone's playback rather than in it.
+        if (list is null || userId == Guid.Empty || list.Count == 0)
         {
             return false;
         }

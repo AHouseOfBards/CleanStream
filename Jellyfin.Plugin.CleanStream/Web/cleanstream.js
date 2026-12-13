@@ -28,7 +28,6 @@
     return;
   }
 
-  var isTv = /Web0S|webOS|Tizen|SMART-TV|SmartTV|HbbTV/i.test(navigator.userAgent || '');
   var policy = null;      // { action: 'apply' | 'watch' | 'off', maxBufferSec, reportSec } from client/config
   var hook = null;        // the Campground.patch handle on webpack's chunk loader
   var found = false;      // hls.js has been wrapped
@@ -45,7 +44,7 @@
       return;
     }
     loading = true;
-    C.api('CleanStream/client/config', { query: { tv: isTv } }).then(function (c) {
+    C.api('CleanStream/client/config').then(function (c) {
       loading = false;
       policy = c || null;
       if (action() === 'off') {
@@ -196,7 +195,6 @@
         var report = {
           playSessionId: ps,
           action: p.action,
-          isTv: isTv,
           waiting: waiting,
           errors: errors,
           hlsVersion: String(Hls.version || '')
