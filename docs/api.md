@@ -24,7 +24,7 @@ Routes ignore case. Paths are written in lowercase here.
 | GET | /cleanstream/setup-checks | admin | The setup check, worst first. |
 | GET | /cleanstream/logs | admin | The probe log files, newest first. |
 | GET | /cleanstream/logs/{name} | admin | Downloads one day's probe log (`yyyy-MM-dd.jsonl`). |
-| GET | /cleanstream/client/config | user | What the web script should do for the caller: `action` (`apply`, `watch` or `off`), `maxBufferSec`, `reportSec`. Query: `tv` (false), true on a TV web app. |
+| GET | /cleanstream/client/config | user | What the web script should do for the caller: `action` (`apply`, `watch` or `off`), `maxBufferSec`, `reportSec`. |
 | POST | /cleanstream/client/report | user | A report from the caller's web player, recorded as a `player` event. 204; 400 `report_invalid` without a valid `playSessionId`. |
 | GET | /cleanstream/web/cleanstream.js | anon | The web script the Campground injector adds to Jellyfin's page. |
 
@@ -43,7 +43,7 @@ and the route answers for that user only.
 | Route | Change | Opt-out | Do-no-harm |
 |---|---|---|---|
 | `GET /web/index.html` | One `<script defer>` tag for `/CleanStream/web/cleanstream.js`, added by the Campground injector (one plugin rewrites the page for all of them). | `?campground=off:cleanstream` in the browser; Mode **Off** makes the script do nothing. | The script does nothing without the Campground runtime, webpack's chunk loader or a config answer, or if hls.js has already loaded. |
-| Web player (hls.js, in the browser) | For managed users with **Bigger buffer in the browser** on and Mode **On**: `maxMaxBufferLength` goes up to 30 s from Jellyfin's 6 s at 25 Mbps and up. hls.js still holds the buffer to 60 MB, so a high bitrate gets fewer seconds, never more memory. TV web apps only when **Also on TV apps** is on. | The settings above; `?campground=off:cleanstream`. | Watch only changes nothing and reports what it would set. Every other user gets Jellyfin's player untouched. |
+| Web player (hls.js, in the browser) | For managed users with **Bigger buffer in the browser** on and Mode **On**: `maxMaxBufferLength` goes up to 30 s from Jellyfin's 6 s at 25 Mbps and up. hls.js still holds the buffer to 60 MB, so a high bitrate gets fewer seconds, never more memory. Only players that use hls.js: Chrome, Edge, Firefox and the Android app's web player. LG and Samsung TV apps use the TV's own player (jellyfin-web `htmlMediaHelper.js`), and native apps never load the page. | The settings above; `?campground=off:cleanstream`. | Watch only changes nothing and reports what it would set. Every other user gets Jellyfin's player untouched. |
 
 CleanStream also watches these routes and changes nothing in them:
 
@@ -103,7 +103,7 @@ e-mail addresses are removed before anything is stored. Deleting a Jellyfin user
 | `delivery` | One video response: path, play session, segment, status, bytes, time to first byte, total time. |
 | `image` | One artwork response, timed the same way. |
 | `incident` | An incident, as `GET /cleanstream/incidents/{id}` returns it. |
-| `player` | A web player report: `bufferAheadSec`, `bandwidthBps`, `levelBitrate`, `maxBufferSec`, `targetBufferSec`, `action`, `waiting`, `errors`, `fatalError`, `droppedFrames`, `isTv`, `hlsVersion`. The latest one shows as `player` on its session. |
+| `player` | A web player report: `bufferAheadSec`, `bandwidthBps`, `levelBitrate`, `maxBufferSec`, `targetBufferSec`, `action`, `waiting`, `errors`, `fatalError`, `droppedFrames`, `hlsVersion`. The latest one shows as `player` on its session. |
 
 ## Incidents
 

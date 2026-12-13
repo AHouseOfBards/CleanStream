@@ -12,7 +12,7 @@ namespace Jellyfin.Plugin.CleanStream.Tests;
 public class WebPlayerTests
 {
     // Every combination, against the rule written out once: off unless the user is managed, the buffer setting is
-    // on, CleanStream isn't Off, and (on a TV app) TV apps are opted in; then Watch only reports, On applies.
+    // on and CleanStream isn't Off; then Watch only reports, On applies.
     [Fact]
     public void The_buffer_changes_only_for_managed_users_with_the_setting_on_and_watch_only_never_applies()
     {
@@ -23,21 +23,15 @@ public class WebPlayerTests
             {
                 foreach (var webBuffer in new[] { false, true })
                 {
-                    foreach (var tvApps in new[] { false, true })
-                    {
-                        foreach (var isTv in new[] { false, true })
-                        {
-                            var expected = mode == CleanStreamMode.Off || !managed || !webBuffer || (isTv && !tvApps) ? BufferAction.Off
-                                : mode == CleanStreamMode.On ? BufferAction.Apply : BufferAction.Watch;
-                            Assert.True(expected == WebPlayer.Decide(mode, managed, webBuffer, tvApps, isTv), $"{mode} managed={managed} buffer={webBuffer} tvApps={tvApps} tv={isTv}");
-                            cases++;
-                        }
-                    }
+                    var expected = mode == CleanStreamMode.Off || !managed || !webBuffer ? BufferAction.Off
+                        : mode == CleanStreamMode.On ? BufferAction.Apply : BufferAction.Watch;
+                    Assert.True(expected == WebPlayer.Decide(mode, managed, webBuffer), $"{mode} managed={managed} buffer={webBuffer}");
+                    cases++;
                 }
             }
         }
 
-        Assert.Equal(48, cases);
+        Assert.Equal(12, cases);
     }
 
     [Fact]
@@ -56,7 +50,7 @@ public class WebPlayerTests
         Assert.Equal("apply", r["action"]!.GetValue<string>());
         Assert.Equal("fragLoadError", r["fatalError"]!.GetValue<string>());
         Assert.Equal("1.6.16", r["hlsVersion"]!.GetValue<string>());
-        Assert.False(r["isTv"]!.GetValue<bool>());
+        Assert.Null(r["isTv"]);
 
         // Who sent it comes from the token, never from the body; unknown fields are dropped.
         Assert.Null(r["userId"]);

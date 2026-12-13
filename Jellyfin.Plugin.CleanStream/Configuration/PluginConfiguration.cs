@@ -39,9 +39,9 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool StoreRealAddresses { get; set; }
 
     /// <summary>
-    /// "Only manage these users": Jellyfin user ids (any format Guid.Parse reads). Empty means every user is in scope.
-    /// A Bonfire profile follows its main account. Watching and incident capture cover everyone; anything that
-    /// changes playback covers only these users.
+    /// "Only manage these users": Jellyfin user ids (any format Guid.Parse reads). Empty manages nobody. A beta gate:
+    /// the released plugin has none. A Bonfire profile follows its main account. Watching and incident capture cover
+    /// everyone; anything that changes playback covers only these users.
     /// </summary>
     public string[] ManagedUserIds { get; set; } = Array.Empty<string>();
 
@@ -50,9 +50,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// at high bitrates. Managed users only; Watch only reports what it would set.
     /// </summary>
     public bool WebBuffer { get; set; } = true;
-
-    /// <summary>The same on TV web apps (webOS, Tizen), whose memory is tighter. Off until it's been tried there.</summary>
-    public bool WebBufferOnTvApps { get; set; }
 
     /// <summary>Find stalls, failed starts, restarts, errors and slow reads, with their likely cause.</summary>
     public bool CaptureIncidents { get; set; } = true;

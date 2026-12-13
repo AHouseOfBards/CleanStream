@@ -17,12 +17,14 @@ public class UserScopeTests
     private static Task<bool> Managed(Guid user, params string[] list) =>
         UserScope.IsManagedAsync(user, UserScope.Parse(list), MainOf, CancellationToken.None);
 
+    // Owner, 2026-12-12: the list is a beta gate, and the released plugin has none. Until then CleanStream changes
+    // playback only for users someone ticked; an empty list must never mean everyone.
     [Fact]
-    public async Task An_empty_list_means_everyone()
+    public async Task An_empty_list_manages_nobody()
     {
-        Assert.True(await Managed(Bard));
-        Assert.True(await Managed(Other));
-        Assert.True(await Managed(Other, " ", string.Empty));
+        Assert.False(await Managed(Bard));
+        Assert.False(await Managed(Other));
+        Assert.False(await Managed(Other, " ", string.Empty));
     }
 
     [Fact]

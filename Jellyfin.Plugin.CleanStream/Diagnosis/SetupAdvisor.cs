@@ -62,8 +62,8 @@ internal static class SetupAdvisor
         if (parsed is null)
         {
             return mode == CleanStreamMode.On
-                ? new("cs-managed-users", CheckLevel.Warning, "CleanStream manages everyone", "Only manage these users is empty, so changes apply to every user. Pick users under Settings to try CleanStream on a few first.")
-                : new("cs-managed-users", CheckLevel.Ok, "Every user is in scope", "Only manage these users is empty. In Watch only nothing changes for anyone.");
+                ? new("cs-managed-users", CheckLevel.Warning, "Nobody is managed yet", "Mode is On, but nobody is ticked under Only manage these users, so nothing changes for anyone. Tick users under Settings.")
+                : new("cs-managed-users", CheckLevel.Ok, "Nobody is managed yet", "Nobody is ticked under Only manage these users. Watching and incidents still cover everyone.");
         }
 
         var names = parsed.Select(id => nameOf(id) ?? "a deleted user").OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase);
