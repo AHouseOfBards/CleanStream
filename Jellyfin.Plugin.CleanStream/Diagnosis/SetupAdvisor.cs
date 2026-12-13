@@ -20,6 +20,19 @@ internal static class SetupAdvisor
         ? new("cs-mode", CheckLevel.Warning, "CleanStream is off", "Nothing is recorded and nothing is checked. Set Mode to Watch only under Settings.")
         : new("cs-mode", CheckLevel.Ok, mode == CleanStreamMode.WatchOnly ? "Watching only" : "On", mode == CleanStreamMode.WatchOnly ? "CleanStream records what it sees and changes nothing." : "CleanStream may act on playback for the users it manages.");
 
+    /// <summary>
+    /// Other installed copies of this plugin id, as (name, version, active). An old BetterPlay that's still active takes
+    /// the settings: Jellyfin hands the settings page the first copy that has an instance (PluginManager.GetPlugin, 12.2).
+    /// </summary>
+    public static SetupCheck OldCopies(IEnumerable<(string Name, string Version, bool Active)> others)
+    {
+        var active = others.Where(o => o.Active).Select(o => $"{o.Name} {o.Version}").ToList();
+        return active.Count == 0
+            ? new("cs-old-copies", CheckLevel.Ok, "No old copies", "No other copy of CleanStream or BetterPlay is running.")
+            : new("cs-old-copies", CheckLevel.Problem, "An old copy is still running",
+                $"{string.Join(", ", active)} is still installed and running. CleanStream's settings are being saved into it, so they have no effect. Uninstall it under Dashboard > Plugins, restart Jellyfin, then set CleanStream's settings again.");
+    }
+
     public static SetupCheck ProxyTraffic(bool forwardedFromLoopbackSeen, int knownProxies) => forwardedFromLoopbackSeen && knownProxies == 0
         ? new("cs-proxy-traffic", CheckLevel.Problem, "Remote viewers look like they're at home",
             "Video requests arrive from a proxy on this machine (127.0.0.1) carrying the viewer's address, but Known proxies is empty, so Jellyfin treats every remote viewer as home and its remote limits never apply. Add 127.0.0.1 under Dashboard > Networking > Known proxies, then restart Jellyfin: it reads that list only at start.")
