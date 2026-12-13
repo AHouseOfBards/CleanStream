@@ -24,18 +24,28 @@ Routes ignore case. Paths are written in lowercase here.
 | GET | /cleanstream/setup-checks | admin | The setup check, worst first. |
 | GET | /cleanstream/logs | admin | The probe log files, newest first. |
 | GET | /cleanstream/logs/{name} | admin | Downloads one day's probe log (`yyyy-MM-dd.jsonl`). |
+| GET | /cleanstream/client/config | user | What the web script should do for the caller: `action` (`apply`, `watch` or `off`), `maxBufferSec`, `reportSec`. Query: `tv` (false), true on a TV web app. |
+| POST | /cleanstream/client/report | user | A report from the caller's web player, recorded as a `player` event. 204; 400 `report_invalid` without a valid `playSessionId`. |
+| GET | /cleanstream/web/cleanstream.js | anon | The web script the Campground injector adds to Jellyfin's page. |
 
-`admin` means a Jellyfin administrator, or an API key from **Dashboard → API Keys**.
+`admin` means a Jellyfin administrator, or an API key from **Dashboard → API Keys**. `user` means any signed-in user,
+and the route answers for that user only.
 
 ## Anonymous routes
 
 | Route | Why |
 |---|---|
 | GET /cleanstream/info | A client checks the feature flags before anyone signs in. It returns nothing about users or settings. |
+| GET /cleanstream/web/cleanstream.js | A script tag sends no token. The file is the same for everyone and holds no settings or user data; it asks `client/config` as the viewer before it does anything. |
 
 ## Changed Jellyfin routes
 
-None. CleanStream watches playback and changes nothing. These are the Jellyfin routes it watches:
+| Route | Change | Opt-out | Do-no-harm |
+|---|---|---|---|
+| `GET /web/index.html` | One `<script defer>` tag for `/CleanStream/web/cleanstream.js`, added by the Campground injector (one plugin rewrites the page for all of them). | `?campground=off:cleanstream` in the browser; Mode **Off** makes the script do nothing. | The script does nothing without the Campground runtime, webpack's chunk loader or a config answer, or if hls.js has already loaded. |
+| Web player (hls.js, in the browser) | For managed users with **Bigger buffer in the browser** on and Mode **On**: `maxMaxBufferLength` goes up to 30 s from Jellyfin's 6 s at 25 Mbps and up. hls.js still holds the buffer to 60 MB, so a high bitrate gets fewer seconds, never more memory. TV web apps only when **Also on TV apps** is on. | The settings above; `?campground=off:cleanstream`. | Watch only changes nothing and reports what it would set. Every other user gets Jellyfin's player untouched. |
+
+CleanStream also watches these routes and changes nothing in them:
 
 | Route | What it records | Registered type |
 |---|---|---|
@@ -52,19 +62,23 @@ header, which doesn't change once released. Treat an unknown code by its status.
 | `log_name_invalid` | 400 | The log file name isn't `yyyy-MM-dd.jsonl`. |
 | `log_not_found` | 404 | There's no log file for that day. |
 | `incident_not_found` | 404 | No incident has that id. It may have been removed with its user, or aged out. |
+| `report_invalid` | 400 | A player report without a valid `playSessionId`. |
 
 ## Authentication
 
-Every route except `/cleanstream/info` needs an administrator's token or an API key, sent the way Jellyfin's own routes
-take it (`Authorization: MediaBrowser Token="..."`).
+The `client/` routes take any signed-in user's token. The anonymous routes take none. Every other route needs an
+administrator's token or an API key. Send it the way Jellyfin's own routes take it
+(`Authorization: MediaBrowser Token="..."`).
 
 ## Rate limits
 
-None. No route checks a secret or sends mail.
+No route checks a secret or sends mail. `client/report` keeps one report per play session every 3 s and quietly drops
+the rest (the script sends one every 10 s).
 
 ## Caching
 
-None yet. The dashboard reads `/cleanstream/status` and `/cleanstream/sessions` every 10 s while it's open.
+`/cleanstream/web/cleanstream.js` may be cached for a day; its tag carries the plugin version, so an update loads the new
+one. The dashboard reads `/cleanstream/status` and `/cleanstream/sessions` every 10 s while it's open.
 
 ## Stability
 
@@ -89,6 +103,7 @@ e-mail addresses are removed before anything is stored. Deleting a Jellyfin user
 | `delivery` | One video response: path, play session, segment, status, bytes, time to first byte, total time. |
 | `image` | One artwork response, timed the same way. |
 | `incident` | An incident, as `GET /cleanstream/incidents/{id}` returns it. |
+| `player` | A web player report: `bufferAheadSec`, `bandwidthBps`, `levelBitrate`, `maxBufferSec`, `targetBufferSec`, `action`, `waiting`, `errors`, `fatalError`, `droppedFrames`, `isTv`, `hlsVersion`. The latest one shows as `player` on its session. |
 
 ## Incidents
 

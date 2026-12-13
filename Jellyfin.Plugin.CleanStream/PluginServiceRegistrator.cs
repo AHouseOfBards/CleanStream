@@ -1,4 +1,7 @@
+using Campground.Shared.Injection;
+using Campground.Shared.Registry;
 using Jellyfin.Data.Events.Users;
+using Jellyfin.Plugin.CleanStream.Web;
 using Jellyfin.Plugin.CleanStream.Diagnosis;
 using Jellyfin.Plugin.CleanStream.Probe;
 using MediaBrowser.Controller.Events;
@@ -24,5 +27,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddScoped<PlaybackInfoProbe>();
         serviceCollection.Configure<MvcOptions>(o => o.Filters.AddService<PlaybackInfoProbe>());
         serviceCollection.AddTransient<IStartupFilter, DeliveryMeterStartupFilter>();
+
+        // The web script goes in through the shared injector, so CleanStream and Bonfire never both rewrite
+        // index.html (rule 4 of Campground.Shared). The script asks client/config before it does anything.
+        serviceCollection.AddCampgroundInjection(PluginIds.CleanStream, new ScriptRegistration(PluginIds.CleanStream, WebScript.Path, WebScript.Version));
     }
 }
