@@ -4,6 +4,9 @@ using Jellyfin.Data.Events.Users;
 using Jellyfin.Plugin.CleanStream.Web;
 using Jellyfin.Plugin.CleanStream.Diagnosis;
 using Jellyfin.Plugin.CleanStream.Probe;
+using Jellyfin.Plugin.CleanStream.Streams;
+using MediaBrowser.Controller.MediaEncoding;
+using Microsoft.Extensions.Logging;
 using MediaBrowser.Controller.Events;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
@@ -31,5 +34,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // The web script goes in through the shared injector, so CleanStream and Bonfire never both rewrite
         // index.html (rule 4 of Campground.Shared). The script asks client/config before it does anything.
         serviceCollection.AddCampgroundInjection(PluginIds.CleanStream, new ScriptRegistration(PluginIds.CleanStream, WebScript.Path, WebScript.Version));
+
+        // Jellyfin registers its own services before the plugins' (ApplicationHost.cs, 12.0–12.4), so this wraps the
+        // transcode manager every HLS and progressive stream goes through.
+        ServiceDecorator.Decorate<ITranscodeManager>(serviceCollection, (sp, inner) => new TranscodeManagerWrapper(
+            inner,
+            sp.GetRequiredService<ProbeLog>().Write,
+            () => Plugin.Instance?.Configuration,
+            (id, ct) => UserScope.IsManagedAsync(id, ct),
+            sp.GetService<ILogger<TranscodeManagerWrapper>>()));
     }
 }

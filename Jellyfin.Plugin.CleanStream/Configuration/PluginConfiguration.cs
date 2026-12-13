@@ -51,6 +51,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool WebBuffer { get; set; } = true;
 
+    /// <summary>
+    /// Quicker starts: FFmpeg looks at 5 s of the file before streaming, where Jellyfin lets it read up to 200 s or
+    /// 1 GB. Jellyfin already knows the streams from its library scan. Managed users only; Watch only reports it.
+    /// </summary>
+    public bool FastStart { get; set; } = true;
+
     /// <summary>Find stalls, failed starts, restarts, errors and slow reads, with their likely cause.</summary>
     public bool CaptureIncidents { get; set; } = true;
 
