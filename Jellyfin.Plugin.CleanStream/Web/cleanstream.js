@@ -143,7 +143,10 @@
         var p = plan(config);
         super(p.config);
         var self = this;
-        C.safe(ID, function () { watch(self, Hls, p); });
+        // Off now (another user signed in on this page since hls.js was wrapped): Jellyfin's player, unwatched.
+        if (p.action !== 'off') {
+          C.safe(ID, function () { watch(self, Hls, p); });
+        }
       }
     };
     return Wrapped;
