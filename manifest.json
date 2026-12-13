@@ -9,6 +9,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/AHouseOfBards/Campground-Jellyfin/main/images/cleanstream.png",
         "versions":  [
                          {
+                             "version":  "0.4.0.0",
+                             "changelog":  "Web player: keeps up to 30 seconds ahead instead of 6 at high quality, so a short drop in the connection no longer freezes the picture (Mode On, ticked users only)\nIn Watch only it records what it would do and changes nothing\nSessions show the buffer and speed the browser itself sees\nSettings: Mode can be set to On; new Web player card\nRemoved the old /BetterPlay/ addresses from the probe releases",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://github.com/AHouseOfBards/CleanStream/releases/download/v0.4.0.0/cleanstream_0.4.0.0.zip",
+                             "checksum":  "93f50dbd79c0d351a3a07797734dacc7",
+                             "timestamp":  "2026-12-13T02:30:45Z"
+                         },
+                         {
                              "version":  "0.3.0.0",
                              "changelog":  "Says why a video transcodes and what would let it play directly\nFinds playback problems (stalls, errors, slow or failed starts) and keeps what happened around each one\nShows how long each step of starting a video took\nRemembers which version played cleanly on each app\nSettings: pick which users CleanStream manages; Bonfire profiles follow their main account\nKeeps hashed addresses instead of real IPs, unless you turn that on\nDeleting a user now removes all of their playback from the log\nHides more secrets in the log: passwords, PINs, e-mail addresses\nNew dashboard tabs: Sessions, Incidents, Events, Settings",
                              "targetAbi":  "12.0.0.0",
