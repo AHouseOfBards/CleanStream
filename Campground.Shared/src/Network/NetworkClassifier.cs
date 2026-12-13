@@ -60,9 +60,9 @@ namespace Campground.Shared.Network
             IPNetwork.Parse("fe80::/10"),
             IPNetwork.Parse("fc00::/7"),
             IPNetwork.Parse("127.0.0.0/8"),
-            IPNetwork.Parse("10.0.0.0/8"),
-            IPNetwork.Parse("172.16.0.0/12"),
-            IPNetwork.Parse("192.168.0.0/16"),
+            IPNetwork.Parse("10.0.0.0/8"), // guard:allow: a private range, not an address
+            IPNetwork.Parse("172.16.0.0/12"), // guard:allow
+            IPNetwork.Parse("192.168.0.0/16"), // guard:allow
         };
 
         // ASP.NET's ForwardedHeadersOptions defaults. Jellyfin adds Known proxies to them without clearing them,
