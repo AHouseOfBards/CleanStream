@@ -57,6 +57,13 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool FastStart { get; set; } = true;
 
+    /// <summary>
+    /// Quality steps: the browser and Android TV players can step down to a lower bitrate when the connection can't
+    /// keep up, and back up when it can. The original stays first. Also cuts the original into 3 s segments.
+    /// Managed users only; Watch only reports it.
+    /// </summary>
+    public bool Ladder { get; set; } = true;
+
     /// <summary>Find stalls, failed starts, restarts, errors and slow reads, with their likely cause.</summary>
     public bool CaptureIncidents { get; set; } = true;
 

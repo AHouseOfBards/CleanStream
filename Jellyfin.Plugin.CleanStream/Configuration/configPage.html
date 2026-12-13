@@ -166,13 +166,20 @@
                         <div id="csUsers" class="cs-users cs-muted">Loading users…</div>
                     </div>
                     <div class="cs-card">
-                        <h3>Starting a stream</h3>
+                        <h3>Streams</h3>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label"><input id="csFastStart" type="checkbox" is="emby-checkbox" /><span>Fast start</span></label>
                             <div class="fieldDescription checkboxFieldDescription">Before a stream starts, Jellyfin lets FFmpeg read up to 200 seconds or 1 GB of the file.
                                 On big files with picture subtitles it reads all of it, which can take half a minute. This reads 5 seconds instead;
                                 Jellyfin already knows what's in the file. If a file won't start that way, it starts the normal way.
                                 Works for every app. In Watch only it records what it would do and changes nothing.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csLadder" type="checkbox" is="emby-checkbox" /><span>Step down when the connection can't keep up</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Offers the player lower bitrates under the original (25, 16, 10, 6.5, 4 and 2.5 Mbps),
+                                so it can drop to one instead of freezing, and go back up when the connection allows. Playback still starts on the original.
+                                The lower steps are re-encoded on the server's GPU, and an HDR film's steps are SDR.
+                                Also cuts the original into 3-second pieces instead of 6. For the browser and the Android TV app; other apps keep Jellyfin's playlist.</div>
                         </div>
                     </div>
                     <div class="cs-card">
@@ -342,6 +349,13 @@
                         : st.action === 'apply' ? 'Fast start: FFmpeg read ' + sizes
                         : 'With Mode On, FFmpeg would read ' + sizes, 'cs-muted'));
                 }
+                if (x.ladder) {
+                    var ld = x.ladder, steps = (ld.rungsMbps || []).join(', ') + ' Mbps';
+                    td.appendChild(el('div', ld.skipped ? 'No lower steps: ' + ld.skipped + '.'
+                        : !(ld.rungsMbps || []).length ? 'No lower steps: the original is only ' + ld.mainMbps + ' Mbps. Pieces of ' + ld.segmentSec + ' s.'
+                        : (ld.action === 'apply' ? 'Lower steps offered: ' : 'With Mode On, it would offer lower steps: ') + steps + ' under the original\'s ' + ld.mainMbps + ' Mbps.'
+                            + (x.stepKbps ? ' Last piece came from the ' + (x.stepKbps / 1000) + ' Mbps step.' : ld.action === 'apply' ? ' Playing the original.' : ''), 'cs-muted'));
+                }
                 td.appendChild(el('div', (x.drive ? 'File on ' + x.drive + '. ' : '') + (x.managed === true ? 'This user is managed.' : x.managed === false ? 'This user isn\'t managed.' : ''), 'cs-muted'));
             }
 
@@ -468,6 +482,7 @@
                     $('#csMode').value = c.Mode === 'Off' || c.Mode === 'On' ? c.Mode : 'WatchOnly';
                     $('#csWebBuffer').checked = c.WebBuffer !== false;
                     $('#csFastStart').checked = c.FastStart !== false;
+                    $('#csLadder').checked = c.Ladder !== false;
                     managed = c.ManagedUserIds || [];
                     $('#csCaptureIncidents').checked = c.CaptureIncidents !== false;
                     $('#csStoreRealAddresses').checked = !!c.StoreRealAddresses;
@@ -516,6 +531,7 @@
                     c.ManagedUserIds = Array.prototype.map.call(page.querySelectorAll('.csUser:checked'), function (i) { return i.value; });
                     c.WebBuffer = $('#csWebBuffer').checked;
                     c.FastStart = $('#csFastStart').checked;
+                    c.Ladder = $('#csLadder').checked;
                     c.CaptureIncidents = $('#csCaptureIncidents').checked;
                     c.StoreRealAddresses = $('#csStoreRealAddresses').checked;
                     c.RecordPlaybackInfo = $('#csRecordPlaybackInfo').checked;

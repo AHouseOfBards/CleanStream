@@ -60,6 +60,8 @@ public sealed class TranscodeManagerWrapper : ITranscodeManager, IDisposable
         CancellationTokenSource cancellationTokenSource,
         string? workingDirectory = null)
     {
+        await StopOtherStepsAsync(state).ConfigureAwait(false);
+
         string? shortArgs = null;
         try
         {
@@ -171,14 +173,132 @@ public sealed class TranscodeManagerWrapper : ITranscodeManager, IDisposable
         return done == check && check.IsCompletedSuccessfully && check.Result;
     }
 
+    // ---- quality steps (Ladder) ----
+    // Each step plays under its own play session id (base + "-cs" + kbps), because Jellyfin names a stream's files
+    // after the play session (StreamingHelpers.GetOutputFilePath): sharing one id would mix two encodes' segments. So
+    // Jellyfin sees separate jobs, and these keep it to one FFmpeg per viewer, as stock.
+
+    // Base play session -> the ids seen for it (the base itself and each step that started), with when.
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, DateTime>> _steps = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The play session ids known for this one's family, other than itself.</summary>
+    public IReadOnlyList<string> OtherSteps(string playSessionId)
+    {
+        var key = Ladder.IsRung(playSessionId, out var b, out _) ? b : playSessionId;
+        return _steps.TryGetValue(key, out var family)
+            ? family.Keys.Where(k => !string.Equals(k, playSessionId, StringComparison.OrdinalIgnoreCase)).ToList()
+            : Array.Empty<string>();
+    }
+
+    private async Task StopOtherStepsAsync(StreamState state)
+    {
+        try
+        {
+            var psid = state.Request?.PlaySessionId;
+            var deviceId = state.Request?.DeviceId;
+            if (string.IsNullOrEmpty(psid) || string.IsNullOrEmpty(deviceId))
+            {
+                return;
+            }
+
+            ConcurrentDictionary<string, DateTime> family;
+            if (Ladder.IsRung(psid, out var baseSession, out _))
+            {
+                Prune();
+                family = _steps.GetOrAdd(baseSession, _ => new(StringComparer.OrdinalIgnoreCase));
+                family.TryAdd(baseSession, DateTime.UtcNow);
+            }
+            else if (!_steps.TryGetValue(psid, out family!))
+            {
+                return;
+            }
+
+            family[psid] = DateTime.UtcNow;
+            foreach (var other in family.Keys.Where(k => !string.Equals(k, psid, StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                await _inner.KillTranscodingJobs(deviceId, other, _ => true).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "CleanStream: could not stop another quality step");
+        }
+    }
+
+    private void Prune()
+    {
+        if (_steps.Count < 200)
+        {
+            return;
+        }
+
+        var old = DateTime.UtcNow.AddHours(-12);
+        foreach (var (key, family) in _steps)
+        {
+            if (family.Values.All(t => t < old))
+            {
+                _steps.TryRemove(key, out _);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Pings every step of a play session. Jellyfin's own progress handler pings only the id the app reports (the
+    /// base), from inside its manager, so a step's job would otherwise die 60 s into a pause.
+    /// </summary>
+    public void PingSteps(string? playSessionId, bool? isUserPaused)
+    {
+        if (string.IsNullOrEmpty(playSessionId))
+        {
+            return;
+        }
+
+        foreach (var other in OtherSteps(playSessionId))
+        {
+            try
+            {
+                _inner.PingTranscodingJob(other, isUserPaused);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "CleanStream: could not ping a quality step");
+            }
+        }
+    }
+
     public TranscodingJob? GetTranscodingJob(string playSessionId) => _inner.GetTranscodingJob(playSessionId);
 
     public TranscodingJob? GetTranscodingJob(string path, TranscodingJobType type) => _inner.GetTranscodingJob(path, type);
 
-    public void PingTranscodingJob(string playSessionId, bool? isUserPaused) => _inner.PingTranscodingJob(playSessionId, isUserPaused);
+    public void PingTranscodingJob(string playSessionId, bool? isUserPaused)
+    {
+        _inner.PingTranscodingJob(playSessionId, isUserPaused);
+        PingSteps(playSessionId, isUserPaused);
+    }
 
-    public Task KillTranscodingJobs(string deviceId, string? playSessionId, Func<string, bool> deleteFiles)
-        => _inner.KillTranscodingJobs(deviceId, playSessionId, deleteFiles);
+    public async Task KillTranscodingJobs(string deviceId, string? playSessionId, Func<string, bool> deleteFiles)
+    {
+        await _inner.KillTranscodingJobs(deviceId, playSessionId, deleteFiles).ConfigureAwait(false);
+
+        // Stopping the play session the app knows (playback stopped, or Jellyfin restarting the base stream) stops
+        // its steps too. A step stopping on its own leaves the others alone.
+        if (string.IsNullOrEmpty(playSessionId) || Ladder.IsRung(playSessionId, out _, out _))
+        {
+            return;
+        }
+
+        foreach (var other in OtherSteps(playSessionId))
+        {
+            try
+            {
+                await _inner.KillTranscodingJobs(deviceId, other, deleteFiles).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "CleanStream: could not stop a quality step");
+            }
+        }
+    }
 
     public void ReportTranscodingProgress(TranscodingJob job, StreamState state, TimeSpan? transcodingPosition, float? framerate, double? percentComplete, long? bytesTranscoded, int? bitRate)
         => _inner.ReportTranscodingProgress(job, state, transcodingPosition, framerate, percentComplete, bytesTranscoded, bitRate);

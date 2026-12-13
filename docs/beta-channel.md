@@ -31,6 +31,10 @@ and changes nothing.
   starts. On big files with picture subtitles it reads the whole 1 GB. CleanStream cuts that to 5 seconds. In a test
   on a 4K remux, the first segment came after 1.2 seconds instead of 134. If a file won't start that way, it starts
   the normal way.
+- **Step down when the connection can't keep up** (0.6, the browser and the Android TV app): the player gets lower
+  bitrates under the original, from 25 down to 2.5 Mbps, and drops to one instead of freezing, then goes back up when
+  the connection allows. Playback still starts on the original. The lower steps are re-encoded on the server's GPU,
+  and an HDR film's steps are SDR. The original also comes in 3-second pieces instead of 6.
 - **Bigger buffer in the browser** (0.4): a short drop in the connection doesn't freeze the picture. It works in
   Chrome, Edge, Firefox and the Jellyfin Android app's web player. The TV apps use their own players, so they aren't
   affected. To keep it out of one browser, open Jellyfin once with `?campground=off:cleanstream` at the end of the

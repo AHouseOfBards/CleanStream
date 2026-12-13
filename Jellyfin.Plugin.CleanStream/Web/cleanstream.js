@@ -28,12 +28,22 @@
     return;
   }
 
-  var policy = null;      // { action: 'apply' | 'watch' | 'off', maxBufferSec, reportSec } from client/config
+  var policy = null;      // { action, ladder: 'apply' | 'watch' | 'off', maxBufferSec, reportSec } from client/config
   var hook = null;        // the Campground.patch handle on webpack's chunk loader
   var found = false;      // hls.js has been wrapped
 
+  // The buffer change.
   function action() {
     return policy && (policy.action === 'apply' || policy.action === 'watch') ? policy.action : 'off';
+  }
+
+  // Quality steps in the server's playlists (Streams/Ladder.cs).
+  function ladder() {
+    return policy && (policy.ladder === 'apply' || policy.ladder === 'watch') ? policy.ladder : 'off';
+  }
+
+  function active() {
+    return action() !== 'off' || ladder() !== 'off';
   }
 
   // ── Config ──────────────────────────────────────────────────────────
@@ -47,7 +57,7 @@
     C.api('CleanStream/client/config').then(function (c) {
       loading = false;
       policy = c || null;
-      if (action() === 'off') {
+      if (!active()) {
         unhook();
       } else {
         hookChunks();
@@ -112,7 +122,7 @@
         if (!found && module) {
           C.safe(ID, function () {
             var ex = module.exports;
-            if (isHls(ex) && action() !== 'off') {
+            if (isHls(ex) && active()) {
               module.exports = subclass(ex);
               found = true;
               unhook();
@@ -154,12 +164,34 @@
         super(p.config);
         var self = this;
         // Off now (another user signed in on this page since hls.js was wrapped): Jellyfin's player, unwatched.
-        if (p.action !== 'off') {
+        if (active()) {
           C.safe(ID, function () { watch(self, Hls, p); });
         }
       }
+
+      loadSource(url) {
+        var self = this;
+        C.safe(ID, function () { seedEstimate(self, url); });
+        return super.loadSource(url);
+      }
     };
     return Wrapped;
+  }
+
+  // With quality steps in the playlist, hls.js starts from its default estimate of 500 kbps, which is the lowest step,
+  // and climbs. Each climb restarts Jellyfin's FFmpeg, and the first estimates include that start, so it can stay low.
+  // Seeding the estimate with the bitrate the app asked Jellyfin for (VideoBitrate + AudioBitrate in the master URL)
+  // starts on the original, as without steps; hls.js steps down if the connection can't keep up.
+  function seedEstimate(hls, url) {
+    if (ladder() !== 'apply' || !('bandwidthEstimate' in hls)) {
+      return;
+    }
+    var v = /[?&]VideoBitrate=(\d+)/i.exec(String(url || ''));
+    var a = /[?&]AudioBitrate=(\d+)/i.exec(String(url || ''));
+    var bps = (v ? Number(v[1]) : 0) + (a ? Number(a[1]) : 0);
+    if (bps > 0) {
+      hls.bandwidthEstimate = bps;
+    }
   }
 
   // ── Reports ─────────────────────────────────────────────────────────

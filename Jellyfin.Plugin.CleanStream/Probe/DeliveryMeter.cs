@@ -101,7 +101,9 @@ public sealed class DeliveryMeterStartupFilter : IStartupFilter
             var o = new JsonObject
             {
                 ["path"] = path,
-                ["playSessionId"] = q["PlaySessionId"].ToString(),
+                // A quality step plays under base + "-cs" + kbps; it is the same play session.
+                ["playSessionId"] = Streams.Ladder.IsRung(q["PlaySessionId"].ToString(), out var baseSession, out var stepKbps) ? baseSession : q["PlaySessionId"].ToString(),
+                ["stepKbps"] = stepKbps > 0 ? stepKbps : null,
                 ["mediaSourceId"] = q["MediaSourceId"].ToString(),
                 ["deviceId"] = q["DeviceId"].ToString(),
                 // Set by Jellyfin's authentication further down the pipeline, by the time the response is done.
