@@ -11,7 +11,7 @@ public enum CleanStreamMode
     /// <summary>Observes and records what it sees (later: what it would have done). Never changes playback.</summary>
     WatchOnly,
 
-    /// <summary>Acts on playback. Not available in the probe release.</summary>
+    /// <summary>Acts on playback, for the managed users only.</summary>
     On
 }
 
@@ -44,6 +44,15 @@ public class PluginConfiguration : BasePluginConfiguration
     /// changes playback covers only these users.
     /// </summary>
     public string[] ManagedUserIds { get; set; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Steadier web playback: lets the web player buffer up to 30 s ahead, sized by bitrate, where Jellyfin allows 6 s
+    /// at high bitrates. Managed users only; Watch only reports what it would set.
+    /// </summary>
+    public bool WebBuffer { get; set; } = true;
+
+    /// <summary>The same on TV web apps (webOS, Tizen), whose memory is tighter. Off until it's been tried there.</summary>
+    public bool WebBufferOnTvApps { get; set; }
 
     /// <summary>Find stalls, failed starts, restarts, errors and slow reads, with their likely cause.</summary>
     public bool CaptureIncidents { get; set; } = true;

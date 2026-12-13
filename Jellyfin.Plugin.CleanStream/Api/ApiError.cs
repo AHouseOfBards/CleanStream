@@ -14,9 +14,10 @@ public static class ApiError
     public const string LogNameInvalid = "log_name_invalid";
     public const string LogNotFound = "log_not_found";
     public const string IncidentNotFound = "incident_not_found";
+    public const string ReportInvalid = "report_invalid";
 
     /// <summary>Every code CleanStream can send. docs/api.md lists the same set; a test matches them pairwise.</summary>
-    public static readonly IReadOnlyList<string> All = new[] { LogNameInvalid, LogNotFound, IncidentNotFound };
+    public static readonly IReadOnlyList<string> All = new[] { LogNameInvalid, LogNotFound, IncidentNotFound, ReportInvalid };
 
     public static ContentResult Send(ControllerBase controller, int status, string code, string message)
     {

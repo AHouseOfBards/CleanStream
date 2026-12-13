@@ -157,12 +157,26 @@
                             <select is="emby-select" id="csMode" class="emby-select-withcolor emby-select">
                                 <option value="Off">Off: do nothing at all</option>
                                 <option value="WatchOnly">Watch only: record and diagnose, never change playback</option>
+                                <option value="On">On: also change playback, for the users below</option>
                             </select>
                         </div>
                         <h4>Only manage these users</h4>
-                        <p class="cs-muted">When CleanStream starts changing playback, it does so only for these users. None ticked means everyone.
+                        <p class="cs-muted">Playback changes only for these users. None ticked means everyone.
                             A Bonfire profile follows its main account. Watching and incidents cover everyone either way.</p>
                         <div id="csUsers" class="cs-users cs-muted">Loading users…</div>
+                    </div>
+                    <div class="cs-card">
+                        <h3>Web player</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csWebBuffer" type="checkbox" is="emby-checkbox" /><span>Bigger buffer in the browser</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Jellyfin keeps only 6 seconds ahead at high quality, so a short drop in the
+                                connection freezes the picture. This lets it keep up to 30 seconds, less at very high bitrates.
+                                In Watch only it records what it would do and changes nothing.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csWebBufferOnTvApps" type="checkbox" is="emby-checkbox" /><span>Also on TV apps</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">LG and Samsung TV apps have less memory. Off until it's been tried on yours.</div>
+                        </div>
                     </div>
                     <div class="cs-card">
                         <h3>Diagnostics</h3>
@@ -296,6 +310,17 @@
                 var why = x.whyTranscoding || [];
                 td.appendChild(el('b', why.length ? 'Why it transcodes' : 'It plays without re-encoding the video' + (x.version ? ' (' + x.version + ')' : '') + '.'));
                 why.forEach(function (w) { var d = el('div', null, 'cs-check'); d.appendChild(el('span', w.why)); d.appendChild(el('div', w.fix, 'cs-muted')); td.appendChild(d); });
+                if (x.player) {
+                    var p = x.player, bits = [];
+                    if (typeof p.bufferAheadSec === 'number') { bits.push(p.bufferAheadSec + ' s buffered'); }
+                    if (typeof p.maxBufferSec === 'number') { bits.push('up to ' + p.maxBufferSec + ' s allowed'); }
+                    if (p.action === 'watch' && typeof p.targetBufferSec === 'number' && p.targetBufferSec > (p.maxBufferSec || 0)) { bits.push('CleanStream would allow ' + p.targetBufferSec + ' s'); }
+                    if (typeof p.bandwidthBps === 'number') { bits.push((p.bandwidthBps / 1e6).toFixed(1) + ' Mbps measured'); }
+                    if (p.waiting) { bits.push(p.waiting + ' waits'); }
+                    if (p.fatalError) { bits.push('stopped on ' + p.fatalError); }
+                    td.appendChild(el('b', 'In the browser'));
+                    td.appendChild(el('div', bits.join(' · ') || 'No figures yet.'));
+                }
                 if (x.startup && x.startup.steps) {
                     td.appendChild(el('b', 'Start-up'));
                     var t = document.createElement('table');
@@ -316,7 +341,7 @@
                         var tr = row([when(x.first), x.client || '(unknown app)', x.item || '',
                             el('span', states[x.state] || x.state, 'cs-' + x.state),
                             x.startup && x.startup.totalMs !== null ? secs(x.startup.totalMs) : '—',
-                            x.bufferAheadSec === null ? '—' : x.bufferAheadSec + ' s',
+                            x.player && typeof x.player.bufferAheadSec === 'number' ? x.player.bufferAheadSec + ' s' : x.bufferAheadSec === null ? '—' : x.bufferAheadSec + ' s',
                             x.lateRequests + (x.lateRequestsLastMinute ? ' (' + x.lateRequestsLastMinute + ' in the last minute)' : ''),
                             x.mb + ' MB']);
                         body.appendChild(expandable(tr, 8, function (td) { sessionDetail(td, x); }));
@@ -426,7 +451,9 @@
 
             function loadConfig() {
                 return ApiClient.getPluginConfiguration(pluginId).then(function (c) {
-                    $('#csMode').value = c.Mode === 'Off' ? 'Off' : 'WatchOnly';
+                    $('#csMode').value = c.Mode === 'Off' || c.Mode === 'On' ? c.Mode : 'WatchOnly';
+                    $('#csWebBuffer').checked = c.WebBuffer !== false;
+                    $('#csWebBufferOnTvApps').checked = !!c.WebBufferOnTvApps;
                     managed = c.ManagedUserIds || [];
                     $('#csCaptureIncidents').checked = c.CaptureIncidents !== false;
                     $('#csStoreRealAddresses').checked = !!c.StoreRealAddresses;
@@ -473,6 +500,8 @@
                 ApiClient.getPluginConfiguration(pluginId).then(function (c) {
                     c.Mode = $('#csMode').value;
                     c.ManagedUserIds = Array.prototype.map.call(page.querySelectorAll('.csUser:checked'), function (i) { return i.value; });
+                    c.WebBuffer = $('#csWebBuffer').checked;
+                    c.WebBufferOnTvApps = $('#csWebBufferOnTvApps').checked;
                     c.CaptureIncidents = $('#csCaptureIncidents').checked;
                     c.StoreRealAddresses = $('#csStoreRealAddresses').checked;
                     c.RecordPlaybackInfo = $('#csRecordPlaybackInfo').checked;

@@ -20,8 +20,13 @@ Jellyfin 12.0 or newer.
 
 ## What a beta does
 
-The beta records how each app asks for and plays video, finds playback problems and explains them. It doesn't change
-how anything plays. See [the API](api.md) for what it records and how to read it.
+The beta records how each app asks for and plays video, finds playback problems and explains them. See
+[the API](api.md) for what it records and how to read it.
+
+From 0.4 it can also give the web player a bigger buffer, so a short drop in the connection doesn't freeze the picture.
+That happens only when Mode is **On**, and only for the users ticked under **Only manage these users**. In **Watch
+only** (the default) it records what it would do and changes nothing. To keep it out of one browser, open Jellyfin
+once with `?campground=off:cleanstream` at the end of the address.
 
 ## Leaving
 
