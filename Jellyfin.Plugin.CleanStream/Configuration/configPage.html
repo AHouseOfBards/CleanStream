@@ -315,6 +315,7 @@
                     if (typeof p.bandwidthBps === 'number') { bits.push((p.bandwidthBps / 1e6).toFixed(1) + ' Mbps measured'); }
                     if (p.waiting) { bits.push(p.waiting + ' waits'); }
                     if (p.fatalError) { bits.push('stopped on ' + p.fatalError); }
+                    if (p.errorDetails) { bits.push('errors: ' + Object.keys(p.errorDetails).map(function (k) { return k + ' ×' + p.errorDetails[k]; }).join(', ')); }
                     td.appendChild(el('b', 'In the browser'));
                     td.appendChild(el('div', bits.join(' · ') || 'No figures yet.'));
                 }
