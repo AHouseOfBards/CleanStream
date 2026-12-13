@@ -168,6 +168,7 @@
     var media = null;
     var waiting = 0;
     var errors = 0;
+    var errorDetails = {};   // hls.js error name -> count; the bare count could not tell a buffer limit from a network retry
     var fatalError = null;
     var timer = null;
 
@@ -181,6 +182,9 @@
     });
     hls.on(E.ERROR, function (_, d) {
       errors++;
+      if (d && typeof d.details === 'string' && /^[A-Za-z]{1,40}$/.test(d.details) && (errorDetails[d.details] || Object.keys(errorDetails).length < 10)) {
+        errorDetails[d.details] = (errorDetails[d.details] || 0) + 1;
+      }
       if (d && d.fatal && typeof d.details === 'string') {
         fatalError = d.details;
       }
@@ -211,6 +215,7 @@
           hlsVersion: String(Hls.version || '')
         };
         if (fatalError) { report.fatalError = fatalError; }
+        if (Object.keys(errorDetails).length) { report.errorDetails = errorDetails; }
         if (hls.config && typeof hls.config.maxMaxBufferLength === 'number') { report.maxBufferSec = hls.config.maxMaxBufferLength; }
         if (typeof p.target === 'number') { report.targetBufferSec = p.target; }
         if (typeof hls.bandwidthEstimate === 'number' && isFinite(hls.bandwidthEstimate)) { report.bandwidthBps = Math.round(hls.bandwidthEstimate); }

@@ -46,6 +46,22 @@ public static class StartupBreakdown
             gaps.Add(("Jellyfin making the playlist", ttfb));
         }
 
+        // The init segment (-1.mp4) is where a transcode waits for FFmpeg to start: 18.5 s on a real 4K play, after
+        // which segment 0 came back in 15 ms. Leaving it out put that wait on the app and the network.
+        var init = s.Deliveries
+            .Where(d => Ev.Num(d, "segment") is -1 && Ev.Num(d, "status") is 200 or 206)
+            .Select(d => (D: d, Start: PlaySession.RequestStart(d)))
+            .Where(x => x.Start is not null)
+            .OrderBy(x => x.Start)
+            .FirstOrDefault();
+        if (init.D is not null && init.Start is { } initStart)
+        {
+            var ttfb = Ev.Num(init.D, "firstByteMs") ?? Ev.Num(init.D, "totalMs") ?? 0;
+            steps.Add(Step("Transcoder start", At(initStart), ttfb));
+            serverMs += ttfb;
+            gaps.Add(("Jellyfin starting the transcoder", ttfb));
+        }
+
         // The first piece of video: an HLS segment, or the first response of a direct stream.
         var video = s.Deliveries.FirstOrDefault(d => Ev.Num(d, "segment") is >= 0 && Ev.Num(d, "status") is 200 or 206)
                     ?? s.Deliveries.FirstOrDefault(d => Ev.Num(d, "segment") is null && !(Ev.Str(d, "path") ?? string.Empty).EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase));

@@ -58,6 +58,29 @@ public class WebPlayerTests
         Assert.Null(r["note"]);
     }
 
+    // A real play reported 45 errors and hls.js cut the buffer ceiling to 5.46 s; a bare count couldn't say which
+    // errors. The kinds come through as hls.js names them, counted, at most 10.
+    [Fact]
+    public void A_report_keeps_the_kinds_of_error_with_their_counts()
+    {
+        var body = JsonNode.Parse("""
+            {"playSessionId":"abc","errorDetails":{"bufferFullError":40,"bufferStalledError":5,"<x>":1,"fragLoadError":-2,"bufferAppendError":"many"}}
+            """);
+        var kinds = Assert.IsType<JsonObject>(WebPlayer.Sanitize(body)!["errorDetails"]);
+        Assert.Equal(40d, kinds["bufferFullError"]!.GetValue<double>());
+        Assert.Equal(5d, kinds["bufferStalledError"]!.GetValue<double>());
+        Assert.Equal(2, kinds.Count);
+
+        var many = new JsonObject();
+        for (var i = 0; i < 30; i++)
+        {
+            many["kind" + (char)('a' + (i % 26)) + (char)('a' + (i / 26))] = 1;
+        }
+
+        var capped = Assert.IsType<JsonObject>(WebPlayer.Sanitize(new JsonObject { ["playSessionId"] = "abc", ["errorDetails"] = many })!["errorDetails"]);
+        Assert.Equal(10, capped.Count);
+    }
+
     [Theory]
     [InlineData("""{"playSessionId":"abc","bufferAheadSec":-5}""", "bufferAheadSec")]
     [InlineData("""{"playSessionId":"abc","bufferAheadSec":99999}""", "bufferAheadSec")]

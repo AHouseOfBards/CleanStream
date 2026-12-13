@@ -70,7 +70,7 @@ public static class WebPlayer
         var r = new JsonObject { ["playSessionId"] = ps };
         foreach (var (name, (min, max)) in Numbers)
         {
-            if (o[name] is JsonValue v && v.GetValueKind() == JsonValueKind.Number && v.TryGetValue<double>(out var d)
+            if (o[name] is JsonValue v && Number(v) is { } d
                 && double.IsFinite(d) && d >= min && d <= max)
             {
                 r[name] = Math.Round(d, 2);
@@ -87,6 +87,30 @@ public static class WebPlayer
             r["fatalError"] = fatal;
         }
 
+        // Which errors, as hls.js names them (bufferFullError, fragLoadError...), counted: at most 10 kinds.
+        if (o["errorDetails"] is JsonObject kinds)
+        {
+            var kept = new JsonObject();
+            foreach (var (name, value) in kinds)
+            {
+                if (kept.Count >= 10)
+                {
+                    break;
+                }
+
+                if (Word.IsMatch(name) && value is JsonValue v && Number(v) is { } n
+                    && double.IsFinite(n) && n >= 0 && n <= 100_000)
+                {
+                    kept[name] = Math.Round(n);
+                }
+            }
+
+            if (kept.Count > 0)
+            {
+                r["errorDetails"] = kept;
+            }
+        }
+
         if (Text(o, "hlsVersion") is { } ver && VersionText.IsMatch(ver))
         {
             r["hlsVersion"] = ver;
@@ -94,6 +118,12 @@ public static class WebPlayer
 
         return r;
     }
+
+    // A JSON number, whether it was parsed (a JsonElement) or built in code: TryGetValue<double> refuses a boxed int.
+    private static double? Number(JsonValue v)
+        => v.GetValueKind() == JsonValueKind.Number
+           && double.TryParse(v.ToJsonString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)
+            ? d : null;
 
     private static string? Text(JsonObject o, string name)
         => o[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;

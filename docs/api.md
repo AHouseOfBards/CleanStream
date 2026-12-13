@@ -103,7 +103,7 @@ e-mail addresses are removed before anything is stored. Deleting a Jellyfin user
 | `delivery` | One video response: path, play session, segment, status, bytes, time to first byte, total time. |
 | `image` | One artwork response, timed the same way. |
 | `incident` | An incident, as `GET /cleanstream/incidents/{id}` returns it. |
-| `player` | A web player report: `bufferAheadSec`, `bandwidthBps`, `levelBitrate`, `maxBufferSec`, `targetBufferSec`, `action`, `waiting`, `errors`, `fatalError`, `droppedFrames`, `hlsVersion`. The latest one shows as `player` on its session. |
+| `player` | A web player report: `bufferAheadSec`, `bandwidthBps`, `levelBitrate`, `maxBufferSec`, `targetBufferSec`, `action`, `waiting`, `errors`, `fatalError`, `errorDetails` (hls.js error name to count, at most 10), `droppedFrames`, `hlsVersion`. The latest one shows as `player` on its session. |
 
 ## Incidents
 

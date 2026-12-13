@@ -190,6 +190,19 @@ public class IncidentTests
         Assert.Equal("the app and the network", Ev.Str(Ev.Obj(b, "slowest"), "what"));
     }
 
+    // A real 4K play (2026-12-12): the init segment (-1.mp4) waited 18.5 s on Jellyfin starting the transcoder, then
+    // segment 0 came back in 15 ms. The breakdown skipped the init segment and blamed the app and the network.
+    [Fact]
+    public void A_slow_transcoder_start_on_the_init_segment_is_the_servers_time()
+    {
+        var p = new Play("ps-st", @"Z:\x.mkv", playbackInfoMs: 90);
+        p.Playlist(atMs: 500, ttfbMs: 100).SegmentAt(-1, atMs: 900, ttfbMs: 18500, totalMs: 18570).SegmentAt(0, atMs: 19500, ttfbMs: 15, totalMs: 20).Report("start", 20.0, 0);
+        var b = StartupBreakdown.Build(PlaySession.Group(p.Events).Single())!;
+        Assert.Equal("Jellyfin starting the transcoder", Ev.Str(Ev.Obj(b, "slowest"), "what"));
+        Assert.Equal(new[] { "Play request", "Playlist", "Transcoder start", "First video", "Playing" }, ((JsonArray)b["steps"]!).Select(s => s!["step"]!.GetValue<string>()));
+        Assert.True(Ev.Num(b, "serverMs") >= 18500);
+    }
+
     // ---- drives and libraries ---------------------------------------------------------------------------------
 
     [Theory]
