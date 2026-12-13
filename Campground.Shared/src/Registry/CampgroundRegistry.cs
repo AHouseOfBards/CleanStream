@@ -113,7 +113,9 @@ namespace Campground.Shared.Registry
             cts.CancelAfter(timeout);
             try
             {
-                var task = work(cts.Token);
+                // Off the caller's thread: a provider that blocks before returning its task (sync work, a lock)
+                // otherwise ran here and held the caller past the timeout, whatever the timeout was.
+                var task = Task.Run(() => work(cts.Token), CancellationToken.None);
                 var finished = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token)).ConfigureAwait(false);
                 if (finished != task)
                 {
