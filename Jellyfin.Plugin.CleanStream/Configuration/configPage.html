@@ -9,146 +9,205 @@
     <div data-role="content">
         <div class="content-primary">
             <style>
-                #CleanStreamConfigPage .bp-card { background: rgba(127,127,127,.08); border-radius: 8px; padding: 1em 1.2em; margin: 0 0 1.2em; }
-                #CleanStreamConfigPage .bp-card h3 { margin: 0 0 .6em; }
+                #CleanStreamConfigPage .cs-card { background: rgba(127,127,127,.08); border-radius: 8px; padding: 1em 1.2em; margin: 0 0 1.2em; }
+                #CleanStreamConfigPage .cs-card h3 { margin: 0 0 .6em; }
                 #CleanStreamConfigPage table { width: 100%; border-collapse: collapse; font-size: .92em; }
                 #CleanStreamConfigPage th, #CleanStreamConfigPage td { text-align: left; padding: .35em .5em; border-bottom: 1px solid rgba(127,127,127,.2); vertical-align: top; }
-                #CleanStreamConfigPage .bp-ok { color: #4caf50; font-weight: 600; }
-                #CleanStreamConfigPage .bp-wait { opacity: .7; }
-                #CleanStreamConfigPage .bp-muted { opacity: .7; font-size: .9em; }
-                #CleanStreamConfigPage .bp-row { display: flex; gap: .6em; flex-wrap: wrap; align-items: flex-end; }
-                #CleanStreamConfigPage .bp-row > * { flex: 1 1 10em; }
+                #CleanStreamConfigPage .cs-muted { opacity: .7; font-size: .9em; }
+                #CleanStreamConfigPage .cs-row { display: flex; gap: .6em; flex-wrap: wrap; align-items: flex-end; }
+                #CleanStreamConfigPage .cs-row > * { flex: 1 1 10em; }
                 #CleanStreamConfigPage pre { white-space: pre-wrap; word-break: break-word; max-height: 24em; overflow: auto; font-size: .82em; background: rgba(0,0,0,.25); padding: .6em; border-radius: 4px; margin: .3em 0 0; }
-                #CleanStreamConfigPage .bp-event { cursor: pointer; }
-                #CleanStreamConfigPage .bp-scroll { overflow-x: auto; }
-                #CleanStreamConfigPage .bp-warn { background: rgba(255,152,0,.15); border-left: 3px solid #ff9800; padding: .5em .8em; margin: .6em 0; border-radius: 4px; }
-                #CleanStreamConfigPage .bp-Healthy { color: #4caf50; font-weight: 600; }
-                #CleanStreamConfigPage .bp-AtRisk { color: #ff9800; font-weight: 600; }
-                #CleanStreamConfigPage .bp-Stalled { color: #f44336; font-weight: 600; }
+                #CleanStreamConfigPage .cs-click { cursor: pointer; }
+                #CleanStreamConfigPage .cs-scroll { overflow-x: auto; }
+                #CleanStreamConfigPage .cs-tabs { display: flex; gap: .3em; flex-wrap: wrap; margin: 0 0 1em; border-bottom: 1px solid rgba(127,127,127,.3); }
+                #CleanStreamConfigPage .cs-tab { background: none; border: 0; border-bottom: 3px solid transparent; color: inherit; padding: .6em 1em; cursor: pointer; font: inherit; opacity: .75; }
+                #CleanStreamConfigPage .cs-tab.cs-on { border-bottom-color: #00a4dc; opacity: 1; font-weight: 600; }
+                #CleanStreamConfigPage .cs-panel { display: none; }
+                #CleanStreamConfigPage .cs-panel.cs-on { display: block; }
+                #CleanStreamConfigPage .cs-check { border-left: 3px solid rgba(127,127,127,.5); padding: .4em .8em; margin: .5em 0; border-radius: 4px; background: rgba(127,127,127,.06); }
+                #CleanStreamConfigPage .cs-problem { border-left-color: #f44336; background: rgba(244,67,54,.12); }
+                #CleanStreamConfigPage .cs-warning { border-left-color: #ff9800; background: rgba(255,152,0,.12); }
+                #CleanStreamConfigPage .cs-ok { border-left-color: #4caf50; }
+                #CleanStreamConfigPage .cs-check b { display: block; }
+                #CleanStreamConfigPage .cs-Healthy { color: #4caf50; font-weight: 600; }
+                #CleanStreamConfigPage .cs-AtRisk { color: #ff9800; font-weight: 600; }
+                #CleanStreamConfigPage .cs-Stalled { color: #f44336; font-weight: 600; }
+                #CleanStreamConfigPage .cs-users { columns: 2 14em; }
+                #CleanStreamConfigPage .cs-users label { display: block; break-inside: avoid; }
             </style>
 
             <h2>CleanStream</h2>
-            <p class="bp-muted">Probe release: CleanStream records how each app asks for and plays video, so later releases can choose
-                versions and prevent freezes. In this release it <b>never changes playback</b>.</p>
+            <p class="cs-muted">CleanStream watches how each app asks for and plays video, finds what goes wrong and why, and tells you.
+                In this release it <b>never changes playback</b>.</p>
 
-            <!-- Status -->
-            <div class="bp-card">
-                <h3>Status</h3>
-                <div id="bpStatusLine" class="bp-muted">Loading…</div>
-                <div id="bpWarnings"></div>
-                <div id="bpServer" class="bp-muted"></div>
-                <div class="bp-scroll">
-                    <table>
-                        <thead><tr><th>Hook</th><th>What it shows</th><th>Working?</th><th>Times seen</th><th>Last seen</th></tr></thead>
-                        <tbody id="bpHooks"></tbody>
-                    </table>
+            <div class="cs-tabs" role="tablist">
+                <button type="button" class="cs-tab cs-on" data-tab="overview">Overview</button>
+                <button type="button" class="cs-tab" data-tab="sessions">Sessions</button>
+                <button type="button" class="cs-tab" data-tab="incidents">Incidents</button>
+                <button type="button" class="cs-tab" data-tab="events">Events</button>
+                <button type="button" class="cs-tab" data-tab="settings">Settings</button>
+            </div>
+
+            <!-- Overview -->
+            <div class="cs-panel cs-on" data-panel="overview">
+                <div class="cs-card">
+                    <h3>Status</h3>
+                    <div id="csStatusLine" class="cs-muted">Loading…</div>
+                    <div id="csServer" class="cs-muted"></div>
                 </div>
-                <p class="bp-muted">Hooks that show "not seen yet" start reporting once someone browses or plays something.</p>
-                <div class="bp-row">
-                    <button is="emby-button" type="button" id="bpRefresh" class="raised emby-button"><span>Refresh</span></button>
-                    <button is="emby-button" type="button" id="bpClear" class="raised emby-button"><span>Clear recent events</span></button>
+                <div class="cs-card">
+                    <h3>Setup check</h3>
+                    <div id="csChecks" class="cs-muted">Loading…</div>
+                </div>
+                <div class="cs-card">
+                    <h3>Drives (last 7 days)</h3>
+                    <div class="cs-scroll">
+                        <table>
+                            <thead><tr><th>Drive</th><th>Sessions</th><th>First byte, typical / slowest 5%</th><th>Incidents</th><th>Libraries</th></tr></thead>
+                            <tbody id="csDrives"></tbody>
+                        </table>
+                    </div>
+                    <p class="cs-muted">First byte is how long Jellyfin took to start sending video it didn't re-encode, which is mostly the drive.
+                        A drive that's much slower than the others, or has storage incidents, is the one to check.</p>
+                </div>
+            </div>
+
+            <!-- Sessions -->
+            <div class="cs-panel" data-panel="sessions">
+                <div class="cs-card">
+                    <h3>Recent playback (last 3 hours)</h3>
+                    <div class="cs-scroll">
+                        <table>
+                            <thead><tr><th>Started</th><th>App / device / method</th><th>Title</th><th>State</th><th>Start-up</th><th>Buffer ahead</th><th>Late requests</th><th>Data</th></tr></thead>
+                            <tbody id="csSessions"></tbody>
+                        </table>
+                    </div>
+                    <p class="cs-muted">Click a session for why it transcodes and where its start-up time went. <b>At risk</b>: the player asks for
+                        video late, or holds less than two pieces ahead. <b>Stalled</b>: its position stopped moving while not paused.
+                        <span id="csProxyNote"></span></p>
+                </div>
+            </div>
+
+            <!-- Incidents -->
+            <div class="cs-panel" data-panel="incidents">
+                <div class="cs-card">
+                    <h3>Incidents (last 7 days)</h3>
+                    <div class="cs-scroll">
+                        <table>
+                            <thead><tr><th>When</th><th>What</th><th>Likely cause</th><th>Title / app</th><th>Drive</th></tr></thead>
+                            <tbody id="csIncidents"></tbody>
+                        </table>
+                    </div>
+                    <p class="cs-muted">Click an incident for the requests and reports around it, Jellyfin's log at that moment, and, for a failed
+                        start, what the app has never played before and the smallest change that might fix it. CleanStream doesn't make that change.</p>
+                </div>
+            </div>
+
+            <!-- Events -->
+            <div class="cs-panel" data-panel="events">
+                <div class="cs-card">
+                    <h3>Recent events</h3>
+                    <div class="cs-row">
+                        <div class="selectContainer">
+                            <label class="selectLabel" for="csKind">Kind</label>
+                            <select is="emby-select" id="csKind" class="emby-select-withcolor emby-select">
+                                <option value="">All</option>
+                                <option value="playbackinfo">Play requests</option>
+                                <option value="start">Playback started</option>
+                                <option value="progress">Progress reports</option>
+                                <option value="stop">Playback stopped</option>
+                                <option value="delivery">Video delivery</option>
+                                <option value="image">Artwork</option>
+                                <option value="incident">Incidents</option>
+                            </select>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="csMinutes">Last minutes</label>
+                            <input id="csMinutes" type="number" is="emby-input" min="1" max="10080" value="30" />
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="csLimit">Show at most</label>
+                            <input id="csLimit" type="number" is="emby-input" min="1" max="5000" value="100" />
+                        </div>
+                        <button is="emby-button" type="button" id="csLoadEvents" class="raised emby-button"><span>Show</span></button>
+                        <button is="emby-button" type="button" id="csClear" class="raised emby-button"><span>Clear recent events</span></button>
+                    </div>
+                    <div class="cs-scroll">
+                        <table>
+                            <thead><tr><th>Time</th><th>Kind</th><th>Summary</th></tr></thead>
+                            <tbody id="csEvents"></tbody>
+                        </table>
+                    </div>
+                    <p class="cs-muted">Click an event to see everything recorded. Keys, tokens, passwords and e-mail addresses are removed before
+                        anything is stored.</p>
+                </div>
+                <div class="cs-card">
+                    <h3>Log files</h3>
+                    <div id="csLogs" class="cs-muted">None yet.</div>
                 </div>
             </div>
 
             <!-- Settings -->
-            <div class="bp-card">
-                <h3>Settings</h3>
+            <div class="cs-panel" data-panel="settings">
                 <form id="CleanStreamConfigForm">
-                    <div class="selectContainer">
-                        <label class="selectLabel" for="bpMode">Mode</label>
-                        <select is="emby-select" id="bpMode" class="emby-select-withcolor emby-select">
-                            <option value="Off">Off: do nothing at all</option>
-                            <option value="WatchOnly">Watch only: record, never change playback</option>
-                        </select>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label"><input id="bpRecordPlaybackInfo" type="checkbox" is="emby-checkbox" /><span>Record play requests</span></label>
-                        <div class="fieldDescription checkboxFieldDescription">What each app asks for when you press play, and which versions Jellyfin offers back.</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label"><input id="bpRecordDeviceProfiles" type="checkbox" is="emby-checkbox" /><span>Include full device profiles</span></label>
-                        <div class="fieldDescription checkboxFieldDescription">Exactly what each app says it can play. Large; stored in the log files only.</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label"><input id="bpRecordPlaybackReports" type="checkbox" is="emby-checkbox" /><span>Record playback reports</span></label>
-                        <div class="fieldDescription checkboxFieldDescription">Start, progress and stop reports: position, paused, how it is being played.</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label"><input id="bpRecordVideoDelivery" type="checkbox" is="emby-checkbox" /><span>Time video delivery</span></label>
-                        <div class="fieldDescription checkboxFieldDescription">How long each video segment or file chunk takes to send. This is how CleanStream will spot buffering.</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label"><input id="bpRecordImages" type="checkbox" is="emby-checkbox" /><span>Time artwork downloads</span></label>
-                        <div class="fieldDescription checkboxFieldDescription">Posters while browsing: a speed sample before play is pressed. Frequent; switch off if the logs get too big.</div>
-                    </div>
-                    <div class="bp-row">
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="bpProbeLogDays">Days of log files to keep</label>
-                            <input id="bpProbeLogDays" type="number" is="emby-input" min="1" max="365" />
+                    <div class="cs-card">
+                        <h3>General</h3>
+                        <div class="selectContainer">
+                            <label class="selectLabel" for="csMode">Mode</label>
+                            <select is="emby-select" id="csMode" class="emby-select-withcolor emby-select">
+                                <option value="Off">Off: do nothing at all</option>
+                                <option value="WatchOnly">Watch only: record and diagnose, never change playback</option>
+                            </select>
                         </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="bpMemoryEvents">Recent events kept for this page</label>
-                            <input id="bpMemoryEvents" type="number" is="emby-input" min="100" max="20000" />
+                        <h4>Only manage these users</h4>
+                        <p class="cs-muted">When CleanStream starts changing playback, it does so only for these users. None ticked means everyone.
+                            A Bonfire profile follows its main account. Watching and incidents cover everyone either way.</p>
+                        <div id="csUsers" class="cs-users cs-muted">Loading users…</div>
+                    </div>
+                    <div class="cs-card">
+                        <h3>Diagnostics</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csCaptureIncidents" type="checkbox" is="emby-checkbox" /><span>Find incidents</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Stalls, failed starts, restarts, errors and slow reads, with their likely cause.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csStoreRealAddresses" type="checkbox" is="emby-checkbox" /><span>Keep real addresses</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Off: each viewer's IP address is stored as a code that only matches on this server.
+                                On: the address itself, for troubleshooting.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csRecordPlaybackInfo" type="checkbox" is="emby-checkbox" /><span>Record play requests</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">What each app asks for when play is pressed, and which versions Jellyfin offers back.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csRecordDeviceProfiles" type="checkbox" is="emby-checkbox" /><span>Include full device profiles</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Exactly what each app says it can play. Large; kept in the log files only.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csRecordPlaybackReports" type="checkbox" is="emby-checkbox" /><span>Record playback reports</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Start, progress and stop: position, paused, how it's played.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csRecordVideoDelivery" type="checkbox" is="emby-checkbox" /><span>Time video delivery</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">How long each piece of video takes to send. Incidents need it.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csRecordImages" type="checkbox" is="emby-checkbox" /><span>Time artwork downloads</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Posters while browsing. Frequent; turn it off if the logs get too big.</div>
+                        </div>
+                        <div class="cs-row">
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="csProbeLogDays">Days of log files to keep</label>
+                                <input id="csProbeLogDays" type="number" is="emby-input" min="1" max="365" />
+                            </div>
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="csMemoryEvents">Recent events kept for this page</label>
+                                <input id="csMemoryEvents" type="number" is="emby-input" min="100" max="20000" />
+                            </div>
                         </div>
                     </div>
                     <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
                 </form>
-            </div>
-
-            <!-- Sessions -->
-            <div class="bp-card">
-                <h3>Recent playback (last 3 hours)</h3>
-                <div class="bp-scroll">
-                    <table>
-                        <thead><tr><th>Started</th><th>App / device / method</th><th>Title</th><th>State</th><th>Buffer ahead</th><th>Late requests</th><th>Typical gap</th><th>Seeks / repeats</th><th>Data</th></tr></thead>
-                        <tbody id="bpSessions"></tbody>
-                    </table>
-                </div>
-                <p class="bp-muted">CleanStream reads health from when the player asks for each piece of video. A player on a link that keeps up asks
-                    about once per segment length (shown under the gap, e.g. "6.0 s / 6 s"); slower than that means its buffer is draining.
-                    <b>At risk</b>: requests are late or the buffer is under two segments. <b>Stalled</b>: the player's position stopped
-                    moving while not paused. <span id="bpProxyNote"></span></p>
-            </div>
-
-            <!-- Events -->
-            <div class="bp-card">
-                <h3>Recent events</h3>
-                <div class="bp-row">
-                    <div class="selectContainer">
-                        <label class="selectLabel" for="bpKind">Kind</label>
-                        <select is="emby-select" id="bpKind" class="emby-select-withcolor emby-select">
-                            <option value="">All</option>
-                            <option value="playbackinfo">Play requests</option>
-                            <option value="start">Playback started</option>
-                            <option value="progress">Progress reports</option>
-                            <option value="stop">Playback stopped</option>
-                            <option value="delivery">Video delivery</option>
-                            <option value="image">Artwork</option>
-                        </select>
-                    </div>
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="bpMinutes">Last minutes</label>
-                        <input id="bpMinutes" type="number" is="emby-input" min="1" max="10080" value="30" />
-                    </div>
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="bpLimit">Show at most</label>
-                        <input id="bpLimit" type="number" is="emby-input" min="1" max="5000" value="100" />
-                    </div>
-                    <button is="emby-button" type="button" id="bpLoadEvents" class="raised emby-button"><span>Show</span></button>
-                </div>
-                <div class="bp-scroll">
-                    <table>
-                        <thead><tr><th>Time</th><th>Kind</th><th>Summary</th></tr></thead>
-                        <tbody id="bpEvents"></tbody>
-                    </table>
-                </div>
-                <p class="bp-muted">Click an event to see everything recorded. API keys and tokens are removed before anything is stored.</p>
-            </div>
-
-            <!-- Log files -->
-            <div class="bp-card">
-                <h3>Log files</h3>
-                <div id="bpLogs" class="bp-muted">None yet.</div>
             </div>
         </div>
     </div>
@@ -158,83 +217,141 @@
             var pluginId = '575fdaea-52dd-4363-a84b-69c5c52daded';
             var page = document.querySelector('#CleanStreamConfigPage');
             var timer = null;
+            var tab = 'overview';
+            var managed = [];
 
-            var hookInfo = [
-                ['api-filter', 'Jellyfin API hook', 'Sees every API call (needed to read play requests)'],
-                ['playbackinfo-hook', 'Play request hook', 'What apps ask for when play is pressed'],
-                ['middleware', 'Request timer', 'Times what the server sends (video, artwork)'],
-                ['session-events', 'Playback reports', 'Start / progress / stop from each app']
-            ];
+            var causes = { storage: 'Storage', transcoder: 'Encoder', 'request-error': 'Request error', network: 'Network', 'missing-media-info': 'Missing media info', app: 'The app', unknown: 'Unknown' };
+            var triggers = { stall: 'Froze', 'failed-start': 'Failed start', restart: 'Restarted', error: 'Errors', 'slow-read': 'Slow read', 'no-media-info': 'No media info' };
+            var states = { Healthy: 'Healthy', AtRisk: 'At risk', Stalled: 'Stalled', Paused: 'Paused', Ended: 'Ended', Idle: 'Idle' };
 
             function $(sel) { return page.querySelector(sel); }
             function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined && text !== null) { e.textContent = text; } if (cls) { e.className = cls; } return e; }
             function row(cells) { var tr = document.createElement('tr'); cells.forEach(function (c) { var td = document.createElement('td'); if (c instanceof Node) { td.appendChild(c); } else { td.textContent = c === undefined || c === null ? '' : c; } tr.appendChild(td); }); return tr; }
-            function url(path, params) { return ApiClient.getUrl('CleanStream/' + path, params || {}); }
+            function url(path, params) { return ApiClient.getUrl('cleanstream/' + path, params || {}); }
             function when(iso) { if (!iso) { return '—'; } var d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString(); }
-            function ago(iso) { if (!iso) { return '—'; } var s = Math.round((Date.now() - new Date(iso)) / 1000); if (s < 60) { return s + ' s ago'; } if (s < 3600) { return Math.round(s / 60) + ' min ago'; } return Math.round(s / 3600) + ' h ago'; }
+            function secs(ms) { return ms === null || ms === undefined ? '—' : (ms / 1000).toFixed(1) + ' s'; }
             function ticks(t) { if (t === null || t === undefined) { return '—'; } var s = Math.floor(t / 1e7); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' : '') + (h && m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
             function kb(b) { if (b === null || b === undefined) { return '—'; } return b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB'; }
+            function empty(body, cols, text) { var cells = [text]; for (var i = 1; i < cols; i++) { cells.push(''); } body.appendChild(row(cells)); }
 
-            function loadConfig() {
-                return ApiClient.getPluginConfiguration(pluginId).then(function (c) {
-                    $('#bpMode').value = c.Mode === 'Off' ? 'Off' : 'WatchOnly';
-                    $('#bpRecordPlaybackInfo').checked = c.RecordPlaybackInfo;
-                    $('#bpRecordDeviceProfiles').checked = c.RecordDeviceProfiles;
-                    $('#bpRecordPlaybackReports').checked = c.RecordPlaybackReports;
-                    $('#bpRecordVideoDelivery').checked = c.RecordVideoDelivery;
-                    $('#bpRecordImages').checked = c.RecordImages;
-                    $('#bpProbeLogDays').value = c.ProbeLogDays;
-                    $('#bpMemoryEvents').value = c.MemoryEvents;
+            // A row that opens a detail row under it when clicked.
+            function expandable(tr, cols, build) {
+                tr.className = 'cs-click';
+                tr.addEventListener('click', function () {
+                    var next = tr.nextSibling;
+                    if (next && next.dataset && next.dataset.detail) { next.remove(); return; }
+                    var d = document.createElement('tr'); d.dataset.detail = '1';
+                    var td = document.createElement('td'); td.colSpan = cols;
+                    build(td);
+                    d.appendChild(td); tr.parentNode.insertBefore(d, tr.nextSibling);
                 });
+                return tr;
+            }
+
+            function showTab(name) {
+                tab = name;
+                page.querySelectorAll('.cs-tab').forEach(function (b) { b.classList.toggle('cs-on', b.dataset.tab === name); });
+                page.querySelectorAll('.cs-panel').forEach(function (p) { p.classList.toggle('cs-on', p.dataset.panel === name); });
+                refresh();
             }
 
             function loadStatus() {
-                return ApiClient.getJSON(url('Status')).then(function (s) {
-                    $('#bpStatusLine').textContent = 'Version ' + s.version + ' · mode: ' + (s.mode === 'WatchOnly' ? 'Watch only' : s.mode)
-                        + (s.droppedEvents ? ' · ' + s.droppedEvents + ' events could not be written' : '');
+                return ApiClient.getJSON(url('status')).then(function (s) {
+                    $('#csStatusLine').textContent = 'Version ' + s.version + ' · ' + (s.mode === 'WatchOnly' ? 'watching only' : s.mode === 'Off' ? 'off' : s.mode)
+                        + ' · ' + s.incidents + ' incident' + (s.incidents === 1 ? '' : 's') + ' kept'
+                        + (s.droppedEvents ? ' · ' + s.droppedEvents + ' events couldn\'t be written' : '');
                     var srv = s.server || {};
-                    var warn = $('#bpWarnings'); warn.innerHTML = '';
-                    (srv.warnings || []).forEach(function (w) { warn.appendChild(el('div', w, 'bp-warn')); });
-                    $('#bpServer').textContent = 'Server: hardware encoding ' + (srv.hardwareAcceleration || '?')
+                    $('#csServer').textContent = 'Server: hardware encoding ' + (srv.hardwareAcceleration || '?')
                         + ' · throttle transcodes ' + (srv.throttleTranscodes ? 'on' : 'off')
                         + ' · delete old segments ' + (srv.deleteSegments ? 'on' : 'off')
-                        + ' · known proxies: ' + ((srv.knownProxies || []).join(', ') || 'none');
-                    var body = $('#bpHooks'); body.innerHTML = '';
-                    hookInfo.forEach(function (h) {
-                        var st = (s.hooks || {})[h[0]];
-                        var ok = st && st.count > 0;
-                        body.appendChild(row([h[1], h[2], el('span', ok ? 'Yes' : 'Not seen yet', ok ? 'bp-ok' : 'bp-wait'), ok ? st.count : 0, ok ? ago(st.last) : '—']));
+                        + ' · known proxies: ' + (srv.knownProxies || 'none');
+                }, function () { $('#csStatusLine').textContent = 'Couldn\'t reach CleanStream. Restart Jellyfin after installing or updating it.'; });
+            }
+
+            function loadChecks() {
+                return ApiClient.getJSON(url('setup-checks')).then(function (list) {
+                    var box = $('#csChecks'); box.innerHTML = ''; box.className = '';
+                    list.forEach(function (c) {
+                        var d = el('div', null, 'cs-check cs-' + c.level);
+                        d.appendChild(el('b', c.title));
+                        d.appendChild(el('span', c.detail, 'cs-muted'));
+                        box.appendChild(d);
                     });
-                    var logs = $('#bpLogs'); logs.innerHTML = '';
-                    if (!s.logFiles || !s.logFiles.length) { logs.textContent = 'None yet.'; return; }
+                });
+            }
+
+            function loadDrives() {
+                return ApiClient.getJSON(url('drives')).then(function (list) {
+                    var body = $('#csDrives'); body.innerHTML = '';
+                    if (!list.length) { empty(body, 5, 'No playback with a known file yet.'); return; }
+                    list.forEach(function (d) {
+                        var by = Object.keys(d.byCause || {}).map(function (k) { return d.byCause[k] + ' ' + (causes[k] || k).toLowerCase(); }).join(', ');
+                        body.appendChild(row([d.drive, d.sessions, d.copiedRequests ? secs(d.firstByteMedianMs) + ' / ' + secs(d.firstByteP95Ms) : '—',
+                            d.incidents ? d.incidents + ' (' + by + ')' : '0', (d.libraries || []).join(', ')]));
+                    });
+                });
+            }
+
+            function sessionDetail(td, x) {
+                var why = x.whyTranscoding || [];
+                td.appendChild(el('b', why.length ? 'Why it transcodes' : 'It plays without re-encoding the video' + (x.version ? ' (' + x.version + ')' : '') + '.'));
+                why.forEach(function (w) { var d = el('div', null, 'cs-check'); d.appendChild(el('span', w.why)); d.appendChild(el('div', w.fix, 'cs-muted')); td.appendChild(d); });
+                if (x.startup && x.startup.steps) {
+                    td.appendChild(el('b', 'Start-up'));
                     var t = document.createElement('table');
-                    s.logFiles.forEach(function (f) {
-                        var b = el('button', 'Download'); b.type = 'button'; b.className = 'raised emby-button';
-                        b.addEventListener('click', function () { download(f.name); });
-                        t.appendChild(row([f.name, f.kb + ' KB', b]));
-                    });
-                    logs.appendChild(t);
-                }, function () { $('#bpStatusLine').textContent = 'Could not reach CleanStream. Is the server restarted after install?'; });
+                    x.startup.steps.forEach(function (s) { t.appendChild(row([s.step, '+' + secs(s.atMs), s.serverMs === null ? '' : 'Jellyfin took ' + secs(s.serverMs)])); });
+                    td.appendChild(t);
+                    if (x.startup.slowest) { td.appendChild(el('div', 'Most of the wait: ' + x.startup.slowest.what + ' (' + secs(x.startup.slowest.ms) + ').', 'cs-muted')); }
+                }
+                td.appendChild(el('div', (x.drive ? 'File on ' + x.drive + '. ' : '') + (x.managed === true ? 'This user is managed.' : x.managed === false ? 'This user isn\'t managed.' : ''), 'cs-muted'));
             }
 
             function loadSessions() {
-                return ApiClient.getJSON(url('Sessions', { minutes: 180 })).then(function (list) {
-                    var body = $('#bpSessions'); body.innerHTML = '';
-                    var states = { Healthy: 'Healthy', AtRisk: 'At risk', Stalled: 'Stalled', Paused: 'Paused', Ended: 'Ended', Idle: 'Idle' };
+                return ApiClient.getJSON(url('sessions', { minutes: 180 })).then(function (list) {
+                    var body = $('#csSessions'); body.innerHTML = '';
                     var hidden = false;
-                    if (!list.length) { body.appendChild(row(['No playback recorded yet.', '', '', '', '', '', '', '', ''])); }
+                    if (!list.length) { empty(body, 8, 'No playback recorded yet.'); }
                     list.sort(function (a, b) { return a.first < b.first ? 1 : -1; }).forEach(function (x) {
                         hidden = hidden || x.timingsHiddenByProxy;
-                        body.appendChild(row([when(x.first), x.client || '(unknown app)', x.item || '',
-                            el('span', states[x.state] || x.state, 'bp-' + x.state),
+                        var tr = row([when(x.first), x.client || '(unknown app)', x.item || '',
+                            el('span', states[x.state] || x.state, 'cs-' + x.state),
+                            x.startup && x.startup.totalMs !== null ? secs(x.startup.totalMs) : '—',
                             x.bufferAheadSec === null ? '—' : x.bufferAheadSec + ' s',
                             x.lateRequests + (x.lateRequestsLastMinute ? ' (' + x.lateRequestsLastMinute + ' in the last minute)' : ''),
-                            (x.medianGapSec === null ? '—' : x.medianGapSec.toFixed(1) + ' s') + ' / ' + x.segmentSeconds + ' s',
-                            x.seeks + ' / ' + x.reRequests, x.mb + ' MB']));
+                            x.mb + ' MB']);
+                        body.appendChild(expandable(tr, 8, function (td) { sessionDetail(td, x); }));
                     });
-                    $('#bpProxyNote').textContent = hidden
-                        ? 'A proxy on the server (e.g. nginx with buffering) receives video faster than viewers do, so the server-side transfer speed is not the viewer\'s speed; CleanStream relies on request timing instead.'
+                    $('#csProxyNote').textContent = hidden
+                        ? 'A proxy on this server receives video faster than viewers do, so CleanStream reads health from request timing, not transfer speed.'
                         : '';
+                });
+            }
+
+            function incidentDetail(td, i) {
+                td.appendChild(el('div', i.summary));
+                if (i.wouldTry || (i.suspects && i.suspects.length)) {
+                    td.appendChild(el('b', 'Never played by this app before'));
+                    td.appendChild(el('div', (i.suspects || []).join(', ') || 'Nothing stands out: this app has played files like this one.'));
+                    if (i.wouldTry) { td.appendChild(el('div', 'Smallest change that might fix it: ' + i.wouldTry + '.', 'cs-muted')); }
+                }
+                td.appendChild(el('div', [i.user, i.device, i.playMethod, i.path, i.library].filter(Boolean).join(' · '), 'cs-muted'));
+                if (i.ffmpegLog) { td.appendChild(el('div', 'FFmpeg log: ' + i.ffmpegLog, 'cs-muted')); }
+                if (i.serverLog && i.serverLog.length) {
+                    td.appendChild(el('b', 'Jellyfin\'s log at that moment'));
+                    td.appendChild(el('pre', i.serverLog.map(function (l) { return when(l.t) + ' ' + l.level + ' ' + l.message; }).join('\n')));
+                }
+                td.appendChild(el('b', 'Everything recorded'));
+                td.appendChild(el('pre', JSON.stringify(i, null, 2)));
+            }
+
+            function loadIncidents() {
+                return ApiClient.getJSON(url('incidents', { hours: 168 })).then(function (list) {
+                    var body = $('#csIncidents'); body.innerHTML = '';
+                    if (!list.length) { empty(body, 5, 'Nothing has gone wrong that CleanStream could see.'); return; }
+                    list.forEach(function (i) {
+                        var tr = row([when(i.at), triggers[i.trigger] || i.trigger, causes[i.cause] || i.cause, (i.item || '') + (i.client ? ' · ' + i.client : ''), i.drive || '']);
+                        body.appendChild(expandable(tr, 5, function (td) { incidentDetail(td, i); }));
+                    });
                 });
             }
 
@@ -243,78 +360,131 @@
                     case 'playbackinfo':
                         var srcs = (e.response && e.response.mediaSources) || [];
                         var a = e.auth || {};
-                        return (a.Client || e.userAgent || 'app') + ' asked to play; ' + srcs.length + ' version(s) offered'
-                            + (srcs.length ? ', first: ' + (srcs[0].name || '') + ' (' + (srcs[0].directPlay ? 'direct play' : srcs[0].directStream ? 'remux' : 'transcode') + ')' : '');
+                        return (a.Client || 'app') + ' asked to play; ' + srcs.length + ' version(s) offered'
+                            + (srcs.length ? ', first: ' + (srcs[0].name || '') + ' (' + (srcs[0].directPlay ? 'direct play' : srcs[0].directStream ? 'remux' : 'transcode') + ')' : '')
+                            + (e.ms !== undefined ? ' · answered in ' + Math.round(e.ms) + ' ms' : '');
                     case 'start': case 'progress': case 'stop':
                         return (e.client || '') + ' · ' + (e.item || '') + ' · ' + ticks(e.positionTicks) + (e.paused ? ' (paused)' : '') + ' · ' + (e.playMethod || '')
                             + (e.transcode ? ' · ' + Math.round((e.transcode.bitrate || 0) / 1e5) / 10 + ' Mbps ' + (e.transcode.videoCodec || '') : '');
                     case 'delivery': case 'image':
                         var p = e.path || ''; if (p.length > 70) { p = '…' + p.slice(-70); }
-                        return p + ' · ' + kb(e.bytes) + ' in ' + (e.totalMs === undefined ? '?' : Math.round(e.totalMs)) + ' ms' + (e.segment !== null && e.segment !== undefined ? ' · segment ' + e.segment : '') + (e.aborted ? ' · aborted' : '');
+                        return p + ' · ' + kb(e.bytes) + ' in ' + (e.totalMs === undefined ? '?' : Math.round(e.totalMs)) + ' ms' + (e.segment !== null && e.segment !== undefined ? ' · segment ' + e.segment : '') + (e.aborted ? ' · cancelled' : '');
+                    case 'incident':
+                        return e.summary || '';
                     default:
                         return '';
                 }
             }
 
             function loadEvents() {
-                var params = { minutes: $('#bpMinutes').value || 30, limit: $('#bpLimit').value || 100 };
-                if ($('#bpKind').value) { params.kind = $('#bpKind').value; }
-                return ApiClient.getJSON(url('Probe', params)).then(function (list) {
-                    var body = $('#bpEvents'); body.innerHTML = '';
-                    if (!list.length) { body.appendChild(row(['', '', 'Nothing in this time window.'])); return; }
+                var params = { minutes: $('#csMinutes').value || 30, limit: $('#csLimit').value || 100 };
+                if ($('#csKind').value) { params.kind = $('#csKind').value; }
+                return ApiClient.getJSON(url('events', params)).then(function (list) {
+                    var body = $('#csEvents'); body.innerHTML = '';
+                    if (!list.length) { empty(body, 3, 'Nothing in this time window.'); return; }
                     list.reverse().forEach(function (e) {
-                        var tr = row([when(e.t), e.kind, summary(e)]);
-                        tr.className = 'bp-event';
-                        tr.addEventListener('click', function () {
-                            var next = tr.nextSibling;
-                            if (next && next.dataset && next.dataset.detail) { next.remove(); return; }
-                            var d = document.createElement('tr'); d.dataset.detail = '1';
-                            var td = document.createElement('td'); td.colSpan = 3;
-                            td.appendChild(el('pre', JSON.stringify(e, null, 2)));
-                            d.appendChild(td); tr.parentNode.insertBefore(d, tr.nextSibling);
-                        });
-                        body.appendChild(tr);
+                        body.appendChild(expandable(row([when(e.t), e.kind, summary(e)]), 3, function (td) { td.appendChild(el('pre', JSON.stringify(e, null, 2))); }));
                     });
                 });
             }
 
-            function download(name) {
-                fetch(url('Logs/' + encodeURIComponent(name)), { headers: { Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' } })
-                    .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.blob(); })
-                    .then(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'cleanstream-' + name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); })
-                    .catch(function () { Dashboard.alert('Could not download ' + name); });
+            function loadLogs() {
+                return ApiClient.getJSON(url('logs')).then(function (files) {
+                    var logs = $('#csLogs'); logs.innerHTML = '';
+                    if (!files.length) { logs.textContent = 'None yet.'; return; }
+                    var t = document.createElement('table');
+                    files.forEach(function (f) {
+                        var b = el('button', 'Download'); b.type = 'button'; b.className = 'raised emby-button';
+                        b.addEventListener('click', function () { download(f.name); });
+                        t.appendChild(row([f.name, f.kb + ' KB', b]));
+                    });
+                    logs.appendChild(t);
+                });
             }
 
-            function refreshAll() { loadStatus(); loadSessions(); }
+            function download(name) {
+                fetch(url('logs/' + encodeURIComponent(name)), { headers: { Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' } })
+                    .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.blob(); })
+                    .then(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'cleanstream-' + name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); })
+                    .catch(function () { Dashboard.alert('Couldn\'t download ' + name); });
+            }
+
+            function sameId(a, b) { return String(a).replace(/-/g, '').toLowerCase() === String(b).replace(/-/g, '').toLowerCase(); }
+
+            function loadUsers() {
+                return ApiClient.getUsers().then(function (users) {
+                    var box = $('#csUsers'); box.innerHTML = ''; box.className = 'cs-users';
+                    users.sort(function (a, b) { return a.Name.localeCompare(b.Name); }).forEach(function (u) {
+                        var label = el('label', null, 'emby-checkbox-label');
+                        var input = document.createElement('input'); input.type = 'checkbox'; input.value = u.Id; input.className = 'csUser';
+                        input.checked = managed.some(function (m) { return sameId(m, u.Id); });
+                        label.appendChild(input); label.appendChild(el('span', ' ' + u.Name));
+                        box.appendChild(label);
+                    });
+                });
+            }
+
+            function loadConfig() {
+                return ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    $('#csMode').value = c.Mode === 'Off' ? 'Off' : 'WatchOnly';
+                    managed = c.ManagedUserIds || [];
+                    $('#csCaptureIncidents').checked = c.CaptureIncidents !== false;
+                    $('#csStoreRealAddresses').checked = !!c.StoreRealAddresses;
+                    $('#csRecordPlaybackInfo').checked = c.RecordPlaybackInfo;
+                    $('#csRecordDeviceProfiles').checked = c.RecordDeviceProfiles;
+                    $('#csRecordPlaybackReports').checked = c.RecordPlaybackReports;
+                    $('#csRecordVideoDelivery').checked = c.RecordVideoDelivery;
+                    $('#csRecordImages').checked = c.RecordImages;
+                    $('#csProbeLogDays').value = c.ProbeLogDays;
+                    $('#csMemoryEvents').value = c.MemoryEvents;
+                    return loadUsers();
+                });
+            }
+
+            function refresh() {
+                switch (tab) {
+                    case 'overview': return Promise.all([loadStatus(), loadChecks(), loadDrives()]);
+                    case 'sessions': return loadSessions();
+                    case 'incidents': return loadIncidents();
+                    case 'events': return Promise.all([loadEvents(), loadLogs()]);
+                    default: return Promise.resolve();
+                }
+            }
+
+            page.querySelectorAll('.cs-tab').forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.tab); }); });
 
             page.addEventListener('pageshow', function () {
                 Dashboard.showLoadingMsg();
-                Promise.all([loadConfig(), loadStatus(), loadSessions()]).finally(function () { Dashboard.hideLoadingMsg(); });
+                Promise.all([loadConfig(), refresh()]).finally(function () { Dashboard.hideLoadingMsg(); });
                 clearInterval(timer);
-                timer = setInterval(refreshAll, 10000);
+                // Only the live views; the event list and settings stay as the admin left them.
+                timer = setInterval(function () { if (tab === 'overview' || tab === 'sessions' || tab === 'incidents') { refresh(); } }, 10000);
             });
             page.addEventListener('pagehide', function () { clearInterval(timer); timer = null; });
 
-            $('#bpRefresh').addEventListener('click', refreshAll);
-            $('#bpLoadEvents').addEventListener('click', loadEvents);
-            $('#bpClear').addEventListener('click', function () {
-                ApiClient.ajax({ type: 'POST', url: url('Clear') }).then(function () { loadEvents(); refreshAll(); });
+            $('#csLoadEvents').addEventListener('click', loadEvents);
+            $('#csClear').addEventListener('click', function () {
+                ApiClient.ajax({ type: 'DELETE', url: url('events') }).then(function () { loadEvents(); });
             });
 
             $('#CleanStreamConfigForm').addEventListener('submit', function (ev) {
                 ev.preventDefault();
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(pluginId).then(function (c) {
-                    c.Mode = $('#bpMode').value;
-                    c.RecordPlaybackInfo = $('#bpRecordPlaybackInfo').checked;
-                    c.RecordDeviceProfiles = $('#bpRecordDeviceProfiles').checked;
-                    c.RecordPlaybackReports = $('#bpRecordPlaybackReports').checked;
-                    c.RecordVideoDelivery = $('#bpRecordVideoDelivery').checked;
-                    c.RecordImages = $('#bpRecordImages').checked;
-                    c.ProbeLogDays = parseInt($('#bpProbeLogDays').value, 10) || 14;
-                    c.MemoryEvents = parseInt($('#bpMemoryEvents').value, 10) || 3000;
+                    c.Mode = $('#csMode').value;
+                    c.ManagedUserIds = Array.prototype.map.call(page.querySelectorAll('.csUser:checked'), function (i) { return i.value; });
+                    c.CaptureIncidents = $('#csCaptureIncidents').checked;
+                    c.StoreRealAddresses = $('#csStoreRealAddresses').checked;
+                    c.RecordPlaybackInfo = $('#csRecordPlaybackInfo').checked;
+                    c.RecordDeviceProfiles = $('#csRecordDeviceProfiles').checked;
+                    c.RecordPlaybackReports = $('#csRecordPlaybackReports').checked;
+                    c.RecordVideoDelivery = $('#csRecordVideoDelivery').checked;
+                    c.RecordImages = $('#csRecordImages').checked;
+                    c.ProbeLogDays = parseInt($('#csProbeLogDays').value, 10) || 14;
+                    c.MemoryEvents = parseInt($('#csMemoryEvents').value, 10) || 3000;
+                    managed = c.ManagedUserIds;
                     return ApiClient.updatePluginConfiguration(pluginId, c);
-                }).then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); loadStatus(); });
+                }).then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); });
                 return false;
             });
         })();
