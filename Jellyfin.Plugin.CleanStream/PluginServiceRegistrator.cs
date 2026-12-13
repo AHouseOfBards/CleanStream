@@ -43,5 +43,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             () => Plugin.Instance?.Configuration,
             (id, ct) => UserScope.IsManagedAsync(id, ct),
             sp.GetService<ILogger<TranscodeManagerWrapper>>()));
+        serviceCollection.AddTransient<IStartupFilter, MasterPlaylistStartupFilter>();
+        serviceCollection.AddHostedService<StepPinger>();
     }
 }
