@@ -1,4 +1,5 @@
 using Jellyfin.Data.Events.Users;
+using Jellyfin.Plugin.CleanStream.Diagnosis;
 using Jellyfin.Plugin.CleanStream.Probe;
 using MediaBrowser.Controller.Events;
 using MediaBrowser.Controller;
@@ -18,6 +19,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<CampgroundWiring>();
         serviceCollection.AddScoped<IEventConsumer<UserDeletedEventArgs>, CampgroundUserDeleted>();
         serviceCollection.AddHostedService<SessionWatcher>();
+        serviceCollection.AddSingleton<IncidentService>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<IncidentService>());
+        serviceCollection.AddTransient<Api.CleanStreamController>();
         serviceCollection.AddScoped<PlaybackInfoProbe>();
         serviceCollection.Configure<MvcOptions>(o => o.Filters.AddService<PlaybackInfoProbe>());
         serviceCollection.AddTransient<IStartupFilter, DeliveryMeterStartupFilter>();

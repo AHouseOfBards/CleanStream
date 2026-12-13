@@ -20,12 +20,12 @@ public class AddressesTests
     [Fact]
     public void No_address_is_left_in_the_event()
     {
-        var e = Delivery("127.0.0.1", "203.0.113.9, 10.1.2.3");
+        var e = Delivery("127.0.0.1", "203.0.113.9, 192.0.2.44");
         Addresses.Protect(e, Hash, keepReal: false);
         var text = e.ToJsonString();
         Assert.DoesNotContain("127.0.0.1", text);
         Assert.DoesNotContain("203.0.113.9", text);
-        Assert.DoesNotContain("10.1.2.3", text);
+        Assert.DoesNotContain("192.0.2.44", text);
     }
 
     [Fact]

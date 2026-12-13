@@ -1,49 +1,60 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Campground.Shared.Setup;
+using Jellyfin.Plugin.CleanStream.Configuration;
+using Jellyfin.Plugin.CleanStream.Diagnosis;
 using Jellyfin.Plugin.CleanStream.Probe;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Net;
+using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller.Configuration;
+using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Jellyfin.Plugin.CleanStream.Api;
 
-/// <summary>Admin-only endpoints behind the CleanStream dashboard page.</summary>
+/// <summary>
+/// CleanStream's API (docs/api.md). Fails closed: every route is admin unless it opts out with [AllowAnonymous].
+/// </summary>
 [ApiController]
 [Route("CleanStream")]
-[Route("BetterPlay")] // Old name (probe releases 0.1–0.2); remove after 0.3.
 [Authorize(Policy = Policies.RequiresElevation)]
 public class CleanStreamController : ControllerBase
 {
+    /// <summary>Goes up only for a break (methodology/api.md A6).</summary>
+    public const int ApiVersion = 1;
+
     private static readonly Regex LogName = new(@"^\d{4}-\d{2}-\d{2}\.jsonl$", RegexOptions.Compiled);
     private readonly ProbeLog _log;
+    private readonly IncidentService _incidents;
     private readonly IServerConfigurationManager _config;
+    private readonly IUserManager _users;
+    private readonly IPluginManager _plugins;
 
-    public CleanStreamController(ProbeLog log, IServerConfigurationManager config)
+    public CleanStreamController(ProbeLog log, IncidentService incidents, IServerConfigurationManager config, IUserManager users, IPluginManager plugins)
     {
         _log = log;
+        _incidents = incidents;
         _config = config;
+        _users = users;
+        _plugins = plugins;
     }
 
-    /// <summary>Version, mode, which hooks have fired on this server (and when), and the probe log files.</summary>
-    [HttpGet("Status")]
+    /// <summary>Anonymous: the API version and feature flags, nothing about the server's users or settings.</summary>
+    [HttpGet("info")]
+    [AllowAnonymous]
+    public ActionResult<JsonObject> Info() => new JsonObject { ["apiVersion"] = ApiVersion, ["features"] = new JsonArray() };
+
+    /// <summary>Version, mode, what's recorded, which hooks have fired (and when), and server settings that matter.</summary>
+    [HttpGet("status")]
     public ActionResult<JsonObject> Status()
     {
         var hooks = new JsonObject();
         foreach (var (name, stat) in _log.Stats.OrderBy(s => s.Key, StringComparer.Ordinal))
         {
             hooks[name] = new JsonObject { ["count"] = stat.Count, ["last"] = stat.Last?.ToString("O") };
-        }
-
-        var files = new JsonArray();
-        if (ProbeLog.Folder is { } folder && Directory.Exists(folder))
-        {
-            foreach (var f in new DirectoryInfo(folder).GetFiles("*.jsonl").OrderByDescending(f => f.Name))
-            {
-                files.Add(new JsonObject { ["name"] = f.Name, ["kb"] = f.Length / 1024 });
-            }
         }
 
         var cfg = ProbeLog.Config;
@@ -58,18 +69,20 @@ public class CleanStreamController : ControllerBase
                 ["videoDelivery"] = cfg?.RecordVideoDelivery,
                 ["images"] = cfg?.RecordImages,
                 ["deviceProfiles"] = cfg?.RecordDeviceProfiles,
+                ["incidents"] = cfg?.CaptureIncidents,
+                ["realAddresses"] = cfg?.StoreRealAddresses,
             },
             ["hooks"] = hooks,
             ["droppedEvents"] = _log.Dropped,
+            ["incidents"] = _incidents.All.Count,
             ["server"] = ServerSnapshot(),
             ["serverTime"] = DateTime.UtcNow.ToString("O"),
-            ["logFiles"] = files,
         };
     }
 
-    /// <summary>Recent events, newest last. kind: playbackinfo | start | progress | stop | delivery | image.</summary>
-    [HttpGet("Probe")]
-    public ActionResult<JsonArray> Probe([FromQuery] int minutes = 30, [FromQuery] string? kind = null, [FromQuery] int limit = 500)
+    /// <summary>Recent events, oldest first. kind: playbackinfo | start | progress | stop | delivery | image | incident.</summary>
+    [HttpGet("events")]
+    public ActionResult<JsonArray> Events([FromQuery] int minutes = 30, [FromQuery] string? kind = null, [FromQuery] int limit = 500)
     {
         var since = DateTime.UtcNow.AddMinutes(-Math.Clamp(minutes, 1, 10080));
         var arr = new JsonArray();
@@ -81,49 +94,150 @@ public class CleanStreamController : ControllerBase
         return arr;
     }
 
-    /// <summary>
-    /// One line per play session: state (Healthy / AtRisk / Stalled / Paused / Ended / Idle) read from the timing of
-    /// the player's requests, buffer ahead, late and repeated requests, seeks, and whether a proxy hides byte timing.
-    /// </summary>
-    [HttpGet("Sessions")]
-    public ActionResult<JsonArray> Sessions([FromQuery] int minutes = 180)
-    {
-        var since = DateTime.UtcNow.AddMinutes(-Math.Clamp(minutes, 1, 10080));
-        return SessionAnalyzer.Summarize(_log.Recent(since, null).ToList(), DateTime.UtcNow);
-    }
-
-    /// <summary>Forgets the in-memory events (log files are kept).</summary>
-    [HttpPost("Clear")]
-    public ActionResult Clear()
+    /// <summary>Forgets the events held in memory. The log files are kept.</summary>
+    [HttpDelete("events")]
+    public ActionResult ClearEvents()
     {
         _log.ClearMemory();
         return NoContent();
     }
 
-    /// <summary>Downloads one day's probe log file (yyyy-MM-dd.jsonl).</summary>
-    [HttpGet("Logs/{name}")]
-    public ActionResult Log([FromRoute] string name)
+    /// <summary>
+    /// One line per play session: its health (Healthy / AtRisk / Stalled / Paused / Ended / Idle), buffer ahead, late
+    /// and repeated requests, why it transcodes, its startup breakdown, and whether CleanStream manages its user.
+    /// </summary>
+    [HttpGet("sessions")]
+    public async Task<ActionResult<JsonArray>> Sessions([FromQuery] int minutes = 180)
     {
-        if (!LogName.IsMatch(name) || ProbeLog.Folder is not { } folder)
+        var since = DateTime.UtcNow.AddMinutes(-Math.Clamp(minutes, 1, 10080));
+        var list = SessionAnalyzer.Summarize(_log.Recent(since, null).ToList(), DateTime.UtcNow);
+        foreach (var s in list.OfType<JsonObject>())
         {
-            return BadRequest();
+            s["managed"] = Guid.TryParse(Ev.Str(s, "userId"), out var id) ? await UserScope.IsManagedAsync(id, HttpContext.RequestAborted).ConfigureAwait(false) : null;
         }
 
-        var path = Path.Combine(folder, name);
-        if (!System.IO.File.Exists(path))
+        return list;
+    }
+
+    /// <summary>Incidents, newest first, optionally only one cause or drive, within the last <paramref name="hours"/>.</summary>
+    [HttpGet("incidents")]
+    public ActionResult<JsonArray> Incidents([FromQuery] int hours = 168, [FromQuery] string? cause = null, [FromQuery] string? drive = null, [FromQuery] int limit = 200)
+    {
+        var since = DateTime.UtcNow.AddHours(-Math.Clamp(hours, 1, 24 * 365));
+        var arr = new JsonArray();
+        foreach (var i in _incidents.All
+                     .Where(i => DateTime.TryParse(Ev.Str(i, "at"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) && t.ToUniversalTime() >= since)
+                     .Where(i => string.IsNullOrEmpty(cause) || string.Equals(Ev.Str(i, "cause"), cause, StringComparison.OrdinalIgnoreCase))
+                     .Where(i => string.IsNullOrEmpty(drive) || string.Equals(Ev.Str(i, "drive"), drive, StringComparison.OrdinalIgnoreCase))
+                     .Take(Math.Clamp(limit, 1, 1000)))
         {
-            return NotFound();
+            arr.Add(i.DeepClone());
+        }
+
+        return arr;
+    }
+
+    /// <summary>One incident.</summary>
+    [HttpGet("incidents/{id}")]
+    public ActionResult<JsonObject> Incident([FromRoute] string id)
+        => _incidents.Get(id) is { } i ? (JsonObject)i.DeepClone() : ApiError.Send(this, 404, ApiError.IncidentNotFound, "There's no incident with that id. It may have been removed with its user, or aged out.");
+
+    /// <summary>One line per drive: sessions, time to first byte for copied video, incidents by cause, libraries.</summary>
+    [HttpGet("drives")]
+    public ActionResult<JsonArray> DriveSummary([FromQuery] int hours = 168)
+    {
+        var since = DateTime.UtcNow.AddHours(-Math.Clamp(hours, 1, 24 * 365));
+        var sessions = PlaySession.Group(_log.Recent(since, null).Where(e => Ev.Str(e, "kind") is not ("image" or "incident")));
+        var incidents = _incidents.All.Where(i => DateTime.TryParse(Ev.Str(i, "at"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) && t.ToUniversalTime() >= since);
+        return Drives.Summary(sessions, incidents);
+    }
+
+    /// <summary>The setup check: the shared Campground checks and CleanStream's own, worst first.</summary>
+    [HttpGet("setup-checks")]
+    public ActionResult<JsonArray> SetupChecks()
+    {
+        var checks = new List<SetupCheck>();
+        try
+        {
+            checks.AddRange(Campground.Shared.Setup.SetupChecks.RunAll(HttpContext, _config));
+        }
+        catch (Exception ex)
+        {
+            checks.Add(new SetupCheck("shared-checks", CheckLevel.Info, "Couldn't run the shared checks", ex.Message));
+        }
+
+        var cfg = ProbeLog.Config ?? new PluginConfiguration();
+        checks.Add(SetupAdvisor.Mode(cfg.Mode));
+        checks.Add(SetupAdvisor.Recording(cfg.RecordPlaybackInfo, cfg.RecordPlaybackReports, cfg.RecordVideoDelivery));
+        checks.Add(SetupAdvisor.ManagedUsers(cfg.Mode, cfg.ManagedUserIds, UserScope.Parse(cfg.ManagedUserIds), id => _users.GetUserById(id)?.Username));
+        checks.Add(SetupAdvisor.DriveTrouble(_incidents.All, DateTime.UtcNow));
+        TryAdd(checks, () =>
+        {
+            var net = _config.GetNetworkConfiguration();
+            var seen = _log.Stats.TryGetValue("forwarded-from-loopback", out var fwd) && fwd.Count > 0;
+            return new[] { SetupAdvisor.ProxyTraffic(seen, net.KnownProxies.Length) };
+        });
+        TryAdd(checks, () =>
+        {
+            var enc = _config.GetEncodingOptions();
+            return new[] { SetupAdvisor.Throttling(enc.EnableThrottling, enc.ThrottleDelaySeconds), SetupAdvisor.SegmentDeletion(enc.EnableSegmentDeletion, enc.SegmentKeepSeconds) };
+        });
+        TryAdd(checks, () => new[] { SetupAdvisor.RemoteLimit(_config.Configuration.RemoteClientBitrateLimit) });
+        TryAdd(checks, () => SetupAdvisor.OtherPlugins(_plugins.Plugins.Select(p => p.Name)).ToArray());
+        return SetupAdvisor.ToJson(checks);
+    }
+
+    /// <summary>The probe log files, newest first.</summary>
+    [HttpGet("logs")]
+    public ActionResult<JsonArray> Logs()
+    {
+        var files = new JsonArray();
+        if (ProbeLog.Folder is { } folder && Directory.Exists(folder))
+        {
+            foreach (var f in new DirectoryInfo(folder).GetFiles("*.jsonl").OrderByDescending(f => f.Name, StringComparer.Ordinal))
+            {
+                files.Add(new JsonObject { ["name"] = f.Name, ["kb"] = f.Length / 1024 });
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>Downloads one day's probe log file (yyyy-MM-dd.jsonl).</summary>
+    [HttpGet("logs/{name}")]
+    public ActionResult Log([FromRoute] string name)
+    {
+        if (!LogName.IsMatch(name))
+        {
+            return ApiError.Send(this, 400, ApiError.LogNameInvalid, "A log file name looks like 2026-12-12.jsonl.");
+        }
+
+        var path = ProbeLog.Folder is { } folder ? Path.Combine(folder, name) : null;
+        if (path is null || !System.IO.File.Exists(path))
+        {
+            return ApiError.Send(this, 404, ApiError.LogNotFound, "There's no log file for that day.");
         }
 
         var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         return File(stream, "application/x-ndjson", "cleanstream-" + name);
     }
 
-    /// <summary>Server settings that change how playback behaves or how CleanStream reads it, plus warnings.</summary>
+    private static void TryAdd(List<SetupCheck> checks, Func<IEnumerable<SetupCheck?>> make)
+    {
+        try
+        {
+            checks.AddRange(make().OfType<SetupCheck>());
+        }
+        catch (Exception)
+        {
+            // A setting Jellyfin can't read is left out rather than failing the whole check.
+        }
+    }
+
+    /// <summary>Server settings that change how playback behaves or how CleanStream reads it.</summary>
     private JsonObject ServerSnapshot()
     {
         var o = new JsonObject();
-        var warnings = new JsonArray();
         try
         {
             var enc = _config.GetEncodingOptions();
@@ -141,20 +255,13 @@ public class CleanStreamController : ControllerBase
         try
         {
             var net = _config.GetNetworkConfiguration();
-            o["knownProxies"] = new JsonArray(net.KnownProxies.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
-            o["localSubnets"] = new JsonArray(net.LocalNetworkSubnets.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
-            if (_log.Stats.TryGetValue("forwarded-from-loopback", out var fwd) && fwd.Count > 0 && net.KnownProxies.Length == 0)
-            {
-                warnings.Add("Requests arrive from a proxy on this machine (127.0.0.1) with the viewer's real address, but Known proxies is empty, "
-                    + "so Jellyfin treats remote viewers as home. Add 127.0.0.1 under Dashboard > Networking > Known proxies.");
-            }
+            o["knownProxies"] = net.KnownProxies.Length;
         }
         catch (Exception ex)
         {
             o["networkError"] = ex.GetType().Name;
         }
 
-        o["warnings"] = warnings;
         return o;
     }
 }
