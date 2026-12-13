@@ -24,7 +24,7 @@ Routes ignore case. Paths are written in lowercase here.
 | GET | /cleanstream/setup-checks | admin | The setup check, worst first. |
 | GET | /cleanstream/logs | admin | The probe log files, newest first. |
 | GET | /cleanstream/logs/{name} | admin | Downloads one day's probe log (`yyyy-MM-dd.jsonl`). |
-| GET | /cleanstream/client/config | user | What the web script should do for the caller: `action` (`apply`, `watch` or `off`), `maxBufferSec`, `reportSec`. |
+| GET | /cleanstream/client/config | user | What the web script should do for the caller: `action` (`apply`, `watch` or `off`) for the buffer, `ladder` (the same) for quality steps, `maxBufferSec`, `reportSec`. |
 | POST | /cleanstream/client/report | user | A report from the caller's web player, recorded as a `player` event. 204; 400 `report_invalid` without a valid `playSessionId`. |
 | GET | /cleanstream/web/cleanstream.js | anon | The web script the Campground injector adds to Jellyfin's page. |
 
@@ -50,6 +50,13 @@ CleanStream also changes this Jellyfin service:
 | Service | Change | Opt-out | Do-no-harm |
 |---|---|---|---|
 | `ITranscodeManager.StartFfMpeg` (every HLS and progressive stream, all apps) | For managed users with **Fast start** on and Mode **On**: FFmpeg's `-analyzeduration` drops from Jellyfin's 200 s to 5 s, FFmpeg's own default. Only for local files in a container with a stream header (MKV, MP4, MOV, WebM) whose video and audio Jellyfin's library scan already knows, and never when picture subtitles are burned in. Nothing else in the command changes. | **Fast start** off; Mode **Off** or **Watch only**; untick the user. | If FFmpeg stops before its first segment, Jellyfin's own command starts at once and that file keeps it until Jellyfin restarts. The managed-user check has 500 ms, then the stream starts as stock. Every other call goes straight to Jellyfin's manager. |
+| `ITranscodeManager` jobs for quality steps | A step plays under its own play session id (the app's, plus `-cs` and its kbps). When one starts, the other steps of that play session stop, so a viewer has one FFmpeg as with stock Jellyfin. Stopping the app's play session stops its steps, and the app's playback reports keep the playing step alive. | As for the steps below. | Only play session ids ending in `-cs` and digits are touched; nothing else changes for anyone. |
+
+And this route:
+
+| Route | Change | Opt-out | Do-no-harm |
+|---|---|---|---|
+| `GET /videos/{id}/master.m3u8` | For managed users with **Step down when the connection can't keep up** on and Mode **On**, in Chrome, Edge, Firefox, the Android app's web player and the Android TV app: lower bitrates under the original (40, 25, 16, 10, 6.5, 4 and 2.5 Mbps, those under 80% of it), each a Jellyfin transcode at a set width and height. They copy the original's `CODECS` and `VIDEO-RANGE`, because hls.js only switches between variants that match (an HDR film also gets each step labelled SDR, for SDR screens). Jellyfin transcodes HDR to SDR, so an HDR film's steps are SDR. The original stays first and gets `SegmentLength=3` unless the app set one. The web script seeds hls.js's bandwidth estimate with the app's own bitrate, so playback starts on the original. | The setting; Mode **Off** or **Watch only**; untick the user. Safari, iPhone and iPad, LG and Samsung TV apps and Apple players always get Jellyfin's playlist. | Watch only records the steps it would add and sends Jellyfin's playlist. Any error, a status other than 200, or a playlist over 256 KB goes out as Jellyfin wrote it. |
 
 CleanStream also watches these routes and changes nothing in them:
 
@@ -106,10 +113,10 @@ e-mail addresses are removed before anything is stored. Deleting a Jellyfin user
 |---|---|
 | `playbackinfo` | A PlaybackInfo request and Jellyfin's answer: each version's container, video, audio and subtitle tracks, and transcode reasons. |
 | `start`, `progress`, `stop` | The app's playback reports: position, paused, play method, transcode details. |
-| `delivery` | One video response: path, play session, segment, status, bytes, time to first byte, total time. |
+| `delivery` | One video response: path, play session, segment, status, bytes, time to first byte, total time. A quality step's segment carries its base play session and `stepKbps`. |
 | `image` | One artwork response, timed the same way. |
 | `incident` | An incident, as `GET /cleanstream/incidents/{id}` returns it. |
-| `stream` | CleanStream at the start of an FFmpeg run for a managed user: `playSessionId`, `mediaSourceId`, `change` (`probe`), `action` (`apply` or `watch`), `probeSecFrom` and `probeSecTo`, or `skipped` with the reason it kept Jellyfin's command. The latest one shows as `stream` on its session. |
+| `stream` | CleanStream acting on a managed user's stream: `playSessionId`, `mediaSourceId`, `change`, `action` (`apply` or `watch`), or `skipped` with the reason it kept Jellyfin's way. `change` `probe` (start of an FFmpeg run) adds `probeSecFrom` and `probeSecTo`; `ladder` (a master playlist) adds `mainMbps`, `codec`, `segmentSec` and `rungsMbps`. The latest of each shows on its session as `stream` and `ladder`, with `stepKbps` for the step the last segment came from. |
 | `player` | A web player report: `bufferAheadSec`, `bandwidthBps`, `levelBitrate`, `maxBufferSec`, `targetBufferSec`, `action`, `waiting`, `errors`, `fatalError`, `errorDetails` (hls.js error name to count, at most 10), `droppedFrames`, `hlsVersion`. The latest one shows as `player` on its session. |
 
 ## Incidents

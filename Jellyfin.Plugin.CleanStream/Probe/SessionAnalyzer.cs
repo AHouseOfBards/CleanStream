@@ -209,7 +209,11 @@ public static class SessionAnalyzer
             ["player"] = events.LastOrDefault(e => Str(e, "kind") == "player")?.DeepClone(),
 
             // What CleanStream last did to the stream Jellyfin started (Streams/TranscodeManagerWrapper).
-            ["stream"] = events.LastOrDefault(e => Str(e, "kind") == "stream")?.DeepClone(),
+            ["stream"] = events.LastOrDefault(e => Str(e, "kind") == "stream" && Str(e, "change") != "ladder")?.DeepClone(),
+            ["ladder"] = events.LastOrDefault(e => Str(e, "kind") == "stream" && Str(e, "change") == "ladder")?.DeepClone(),
+
+            // The quality step the latest segment came from (DeliveryMeter: a step's play session id ends in -cs + kbps).
+            ["stepKbps"] = deliveries.Count > 0 && Num(deliveries[^1], "stepKbps") is { } step ? (int)step : null,
         };
     }
 

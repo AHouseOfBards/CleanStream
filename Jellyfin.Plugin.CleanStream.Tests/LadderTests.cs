@@ -126,13 +126,33 @@ public class LadderTests
             Assert.Equal("1", q["AudioStreamIndex"]);
             Assert.Equal("main10", q["hevc-profile"]);
             Assert.Equal("SDR,HDR10,HLG", q["hevc-rangetype"]);
+
+            // The same step again, labelled SDR, for players on an SDR screen: hls.js then picks Jellyfin's SDR set
+            // and would find no steps in it. Same encode, same URL.
+            var sdrInf = lines[3 + (2 * expected.Length) + (2 * i)];
+            var sdrUrl = lines[4 + (2 * expected.Length) + (2 * i)];
+            Assert.Equal(inf.Replace("VIDEO-RANGE=PQ", "VIDEO-RANGE=SDR", StringComparison.Ordinal), sdrInf);
+            Assert.Equal(url, sdrUrl);
         }
 
         // The original keeps its place and its request, in 3 s segments; Jellyfin's fallbacks are untouched.
         Assert.Equal(MainInf, lines[1]);
         Assert.Equal(Main + "&SegmentLength=3", lines[2]);
-        Assert.Equal(new[] { SdrHevcInf, SdrHevc, SdrAvcInf, SdrAvc }, lines.Skip(3 + (2 * expected.Length)).Take(4));
+        Assert.Equal(new[] { SdrHevcInf, SdrHevc, SdrAvcInf, SdrAvc }, lines.Skip(3 + (4 * expected.Length)).Take(4));
         Assert.Equal("#EXTM3U", lines[0]);
+    }
+
+    [Fact]
+    public void An_sdr_original_gets_each_step_once()
+    {
+        var master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=12000000,AVERAGE-BANDWIDTH=12000000,VIDEO-RANGE=SDR,CODECS=\"hvc1.1.4.L120.B0,mp4a.40.2\",RESOLUTION=1920x1080\nmain.m3u8?PlaySessionId=" + Psid + "\n";
+
+        var plan = Ladder.Plan(master, true, false);
+
+        Assert.NotNull(plan);
+        Assert.Equal(3, plan.Rungs.Count);
+        Assert.Equal(1 + 3, Regex.Matches(plan.Playlist, "EXT-X-STREAM-INF").Count);
+        Assert.DoesNotContain("VIDEO-RANGE=PQ", plan.Playlist, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -196,7 +216,7 @@ public class LadderTests
 
         Assert.NotNull(plan);
         var lines = plan.Playlist.Split('\n');
-        Assert.Equal(1, Regex.Matches(lines[2], "SegmentLength=").Count);
+        Assert.Single(Regex.Matches(lines[2], "SegmentLength="));
         Assert.Equal("2", Query(lines[2])["SegmentLength"]);
         Assert.Equal("2", Query(lines[4])["SegmentLength"]);
     }
@@ -293,6 +313,26 @@ public class LadderTests
 
         Assert.Equal(Master, Body(ctx));
         Assert.True((string?)Assert.Single(events).Data["skipped"] is { Length: > 0 });
+    }
+
+    // ---- the dashboard ----
+
+    [Fact]
+    public void The_steps_show_on_their_session_next_to_the_fast_start()
+    {
+        var t0 = new DateTime(2026, 12, 13, 12, 0, 0, DateTimeKind.Utc);
+        var events = new List<JsonObject>
+        {
+            new() { ["kind"] = "stream", ["t"] = t0.ToString("O"), ["playSessionId"] = Psid, ["change"] = "ladder", ["action"] = "apply", ["rungsMbps"] = new JsonArray(25.0, 16.0) },
+            new() { ["kind"] = "stream", ["t"] = t0.AddSeconds(1).ToString("O"), ["playSessionId"] = Psid, ["change"] = "probe", ["action"] = "apply", ["probeSecFrom"] = 200.0, ["probeSecTo"] = 5.0 },
+            new() { ["kind"] = "delivery", ["t"] = t0.AddSeconds(3).ToString("O"), ["playSessionId"] = Psid, ["path"] = "/videos/x/hls1/main/4.mp4", ["segment"] = 4, ["stepKbps"] = 16000, ["status"] = 200, ["bytes"] = 6_000_000L, ["totalMs"] = 300.0 },
+        };
+
+        var s = Assert.Single(Probe.SessionAnalyzer.Summarize(events, t0.AddSeconds(10)).OfType<JsonObject>());
+
+        Assert.Equal("probe", (string?)Assert.IsType<JsonObject>(s["stream"])["change"]);
+        Assert.Equal("ladder", (string?)Assert.IsType<JsonObject>(s["ladder"])["change"]);
+        Assert.Equal(16000, (int?)s["stepKbps"]);
     }
 
     // ---- one FFmpeg per viewer ----

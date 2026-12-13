@@ -39,15 +39,19 @@ public class CleanStreamClientController : ControllerBase
     {
         var c = Plugin.Instance?.Configuration;
         var action = BufferAction.Off;
+        var ladder = Streams.StreamAction.Off;
         if (c is not null && AccessChecks.UserId(User) is { } userId)
         {
             var managed = await UserScope.IsManagedAsync(userId, HttpContext.RequestAborted).ConfigureAwait(false);
             action = WebPlayer.Decide(c.Mode, managed, c.WebBuffer);
+            ladder = Streams.Ladder.Decide(c.Mode, managed, c.Ladder);
         }
 
         return new JsonObject
         {
             ["action"] = action.ToString().ToLowerInvariant(),
+            // Quality steps in this viewer's playlists: the script starts hls.js on the original, not the lowest step.
+            ["ladder"] = ladder.ToString().ToLowerInvariant(),
             ["maxBufferSec"] = WebPlayer.MaxBufferSec,
             ["reportSec"] = ReportSeconds,
         };
