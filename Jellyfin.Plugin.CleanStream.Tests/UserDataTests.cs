@@ -51,6 +51,24 @@ public sealed class UserDataTests : IDisposable
         Assert.Equal(new[] { Line(Kept, "bob") }, Read("2026-12-12.jsonl"));
     }
 
+    // Segment and PlaybackInfo lines carried no user before 0.3: they belong to the user through the play session,
+    // and the session's start can sit in an earlier day's file than its segments.
+    [Fact]
+    public void Removes_the_sessions_segment_and_play_request_lines_that_carry_no_user()
+    {
+        var start = new JsonObject { ["kind"] = "start", ["userId"] = Gone.ToString("N"), ["playSessionId"] = "ps-gone" }.ToJsonString();
+        var segment = new JsonObject { ["kind"] = "delivery", ["playSessionId"] = "ps-gone", ["segment"] = 3 }.ToJsonString();
+        var request = new JsonObject { ["kind"] = "playbackinfo", ["response"] = new JsonObject { ["playSessionId"] = "ps-gone" } }.ToJsonString();
+        var otherSegment = new JsonObject { ["kind"] = "delivery", ["playSessionId"] = "ps-kept", ["segment"] = 3 }.ToJsonString();
+        var noSession = new JsonObject { ["kind"] = "delivery", ["playSessionId"] = string.Empty }.ToJsonString();
+        File("2026-12-11.jsonl", start);
+        File("2026-12-12.jsonl", request, segment, otherSegment, noSession);
+
+        Assert.Equal(3, ProbeLogFiles.RemoveUser(_dir, Gone, null));
+        Assert.Empty(Read("2026-12-11.jsonl"));
+        Assert.Equal(new[] { otherSegment, noSession }, Read("2026-12-12.jsonl"));
+    }
+
     [Fact]
     public void Removes_older_lines_that_have_only_the_name_when_the_name_is_known()
     {

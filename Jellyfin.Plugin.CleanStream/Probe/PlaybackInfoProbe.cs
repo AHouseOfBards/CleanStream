@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Campground.Shared.Security;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.MediaInfo;
@@ -38,7 +39,9 @@ public sealed class PlaybackInfoProbe : IAsyncActionFilter
         var record = ProbeLog.Enabled && ProbeLog.Config?.RecordPlaybackInfo == true;
         var entry = record ? DescribeRequest(context, path) : null;
 
+        var timer = System.Diagnostics.Stopwatch.StartNew();
         var executed = await next().ConfigureAwait(false);
+        timer.Stop();
 
         if (entry is null)
         {
@@ -47,9 +50,19 @@ public sealed class PlaybackInfoProbe : IAsyncActionFilter
 
         try
         {
-            entry["response"] = executed.Result is ObjectResult { Value: PlaybackInfoResponse response }
-                ? DescribeResponse(response)
-                : executed.Result?.GetType().Name ?? executed.Exception?.GetType().Name;
+            entry["ms"] = Math.Round(timer.Elapsed.TotalMilliseconds, 1);
+            if (executed.Result is ObjectResult { Value: PlaybackInfoResponse response })
+            {
+                entry["response"] = DescribeResponse(response);
+
+                // At the top level, so the session's other events, and a deleted user's removal, find it.
+                entry["playSessionId"] = response.PlaySessionId;
+            }
+            else
+            {
+                entry["response"] = executed.Result?.GetType().Name ?? executed.Exception?.GetType().Name;
+            }
+
             _log.Write("playbackinfo", entry);
         }
         catch (Exception ex)
@@ -72,6 +85,8 @@ public sealed class PlaybackInfoProbe : IAsyncActionFilter
                 ["forwardedFor"] = http.Request.Headers["X-Forwarded-For"].ToString(),
                 ["userAgent"] = http.Request.Headers.UserAgent.ToString(),
                 ["auth"] = ClientFromAuth(http.Request.Headers.Authorization.ToString()),
+                ["userId"] = AccessChecks.UserId(http.User)?.ToString("N"),
+                ["itemId"] = context.ActionArguments.TryGetValue("itemId", out var item) && item is Guid g ? g.ToString("N") : null,
             };
             var args = new JsonObject();
             foreach (var (name, value) in context.ActionArguments)
@@ -118,6 +133,33 @@ public sealed class PlaybackInfoProbe : IAsyncActionFilter
                 ["transcode"] = m.SupportsTranscoding,
                 ["transcodingUrl"] = m.TranscodingUrl,
                 ["transcodeReasons"] = m.TranscodeReasons.ToString(),
+                ["defaultAudioIndex"] = m.DefaultAudioStreamIndex,
+                ["defaultSubtitleIndex"] = m.DefaultSubtitleStreamIndex,
+
+                // What a failure fingerprint is made of (decision F2): the details a decoder can trip on.
+                ["video"] = video is null ? null : new JsonObject
+                {
+                    ["codec"] = video.Codec,
+                    ["profile"] = video.Profile,
+                    ["level"] = video.Level,
+                    ["bitDepth"] = video.BitDepth,
+                    ["codecTag"] = video.CodecTag,
+                    ["range"] = video.VideoRangeType.ToString(),
+                    ["fps"] = video.RealFrameRate ?? video.AverageFrameRate,
+                    ["width"] = video.Width,
+                    ["height"] = video.Height,
+                    ["interlaced"] = video.IsInterlaced,
+                },
+                ["audio"] = Streams(m, MediaStreamType.Audio, s => new JsonObject
+                {
+                    ["index"] = s.Index, ["codec"] = s.Codec, ["profile"] = s.Profile, ["channels"] = s.Channels,
+                    ["language"] = s.Language, ["default"] = s.IsDefault, ["external"] = s.IsExternal,
+                }),
+                ["subtitles"] = Streams(m, MediaStreamType.Subtitle, s => new JsonObject
+                {
+                    ["index"] = s.Index, ["codec"] = s.Codec, ["language"] = s.Language, ["default"] = s.IsDefault,
+                    ["forced"] = s.IsForced, ["external"] = s.IsExternal, ["text"] = s.IsTextSubtitleStream,
+                }),
             });
         }
 
@@ -127,6 +169,17 @@ public sealed class PlaybackInfoProbe : IAsyncActionFilter
             ["errorCode"] = response.ErrorCode?.ToString(),
             ["mediaSources"] = sources,
         };
+    }
+
+    private static JsonArray Streams(MediaSourceInfo m, MediaStreamType type, Func<MediaStream, JsonObject> describe)
+    {
+        var arr = new JsonArray();
+        foreach (var s in m.MediaStreams?.Where(s => s.Type == type) ?? Enumerable.Empty<MediaStream>())
+        {
+            arr.Add(describe(s));
+        }
+
+        return arr;
     }
 
     // Client, Device, DeviceId, Version from the MediaBrowser authorization header; never the token.
