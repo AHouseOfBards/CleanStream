@@ -45,6 +45,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public string[] ManagedUserIds { get; set; } = Array.Empty<string>();
 
+    /// <summary>Find stalls, failed starts, restarts, errors and slow reads, with their likely cause.</summary>
+    public bool CaptureIncidents { get; set; } = true;
+
     /// <summary>Days of probe log files to keep in the plugin's data folder.</summary>
     public int ProbeLogDays { get; set; } = 14;
 

@@ -129,4 +129,36 @@ public class SessionAnalyzerTests
         Assert.Equal(3, s["segmentSeconds"]!.GetValue<double>());
         Assert.Equal("default", s["segmentSecondsFrom"]!.GetValue<string>());
     }
+
+    // The Sessions list says why a session transcodes and where its start-up time went, from the PlaybackInfo
+    // request that opened it.
+    [Fact]
+    public void A_session_says_why_it_transcodes_and_how_long_it_took_to_start()
+    {
+        var playbackInfo = new JsonObject
+        {
+            ["kind"] = "playbackinfo",
+            ["t"] = T0.AddMilliseconds(-500).ToString("O"),
+            ["ms"] = 200.0,
+            ["playSessionId"] = "ps",
+            ["response"] = new JsonObject
+            {
+                ["playSessionId"] = "ps",
+                ["mediaSources"] = new JsonArray
+                {
+                    new JsonObject { ["id"] = "m1", ["name"] = "2160p", ["path"] = @"E:\Movies 1\x.mkv", ["container"] = "mkv", ["transcodeReasons"] = "ContainerNotSupported" },
+                },
+            },
+        };
+        var start = Progress(4, 0);
+        start["kind"] = "start";
+        var s = Only(new List<JsonObject> { playbackInfo, Playlist(0.5, 6), Segment(1, 0), start, Progress(10, 6) }, 12);
+
+        var why = Assert.Single((JsonArray)s["whyTranscoding"]!);
+        Assert.Equal("ContainerNotSupported", why!["reason"]!.GetValue<string>());
+        Assert.Contains("mkv", why["why"]!.GetValue<string>());
+        Assert.Equal(4700, s["startup"]!["totalMs"]!.GetValue<double>());
+        Assert.Equal("E:", s["drive"]!.GetValue<string>());
+        Assert.Equal("2160p", s["version"]!.GetValue<string>());
+    }
 }

@@ -32,13 +32,38 @@ public static class SessionAnalyzer
             }
         }
 
+        var full = Diagnosis.PlaySession.Group(events).ToDictionary(s => s.Id, StringComparer.Ordinal);
         var arr = new JsonArray();
         foreach (var (ps, list) in bySession)
         {
-            arr.Add(Summarize(ps, list.OrderBy(e => ProbeLog.ParseTime(e) ?? DateTime.MinValue).ToList(), nowUtc));
+            var o = Summarize(ps, list.OrderBy(e => ProbeLog.ParseTime(e) ?? DateTime.MinValue).ToList(), nowUtc);
+            if (full.TryGetValue(ps, out var s))
+            {
+                AddDiagnosis(o, s);
+            }
+
+            arr.Add(o);
         }
 
         return arr;
+    }
+
+    // What the PlaybackInfo request that opened the session adds: the version, its drive, why it transcodes and
+    // where the start-up time went. Never fails the line.
+    private static void AddDiagnosis(JsonObject o, Diagnosis.PlaySession s)
+    {
+        try
+        {
+            o["userId"] = s.UserId;
+            o["version"] = Ev.Str(s.Source, "name");
+            o["drive"] = Diagnosis.Drives.DriveOf(s.Path);
+            o["whyTranscoding"] = Diagnosis.TranscodeExplainer.Explain(s.TranscodeReasons, s.Source, s.Sources, s.PlaybackInfo);
+            o["startup"] = Diagnosis.StartupBreakdown.Build(s);
+        }
+        catch (Exception)
+        {
+            o["diagnosisError"] = true;
+        }
     }
 
     private static JsonObject Summarize(string playSessionId, List<JsonObject> events, DateTime now)
