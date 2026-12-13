@@ -3,7 +3,8 @@
 Playback for Jellyfin. It's meant to improve playback in general: faster starts, smoother streaming and better
 codec handling.
 
-**Status:** In development. Nothing to install yet.
+**Status:** Beta. It watches playback and explains problems, and doesn't change anything yet. To try it, see
+[the beta channel](docs/beta-channel.md).
 
 ## Part of Campground
 
