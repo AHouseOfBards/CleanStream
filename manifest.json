@@ -9,6 +9,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/AHouseOfBards/Campground-Jellyfin/main/images/cleanstream.png",
         "versions":  [
                          {
+                             "version":  "0.4.1.0",
+                             "changelog":  "With nobody ticked under Only manage these users, CleanStream now changes nothing for anyone (it used to mean everyone)\nRemoved the \"Also on TV apps\" setting: LG and Samsung TV apps use their own player, so it never did anything",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://github.com/AHouseOfBards/CleanStream/releases/download/v0.4.1.0/cleanstream_0.4.1.0.zip",
+                             "checksum":  "34e27f8a0420e0421712394d154c2d51",
+                             "timestamp":  "2026-12-13T02:51:29Z"
+                         },
+                         {
                              "version":  "0.4.0.0",
                              "changelog":  "Web player: keeps up to 30 seconds ahead instead of 6 at high quality, so a short drop in the connection no longer freezes the picture (Mode On, ticked users only)\nIn Watch only it records what it would do and changes nothing\nSessions show the buffer and speed the browser itself sees\nSettings: Mode can be set to On; new Web player card\nRemoved the old /BetterPlay/ addresses from the probe releases",
                              "targetAbi":  "12.0.0.0",
