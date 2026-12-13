@@ -9,6 +9,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/AHouseOfBards/Campground-Jellyfin/main/images/cleanstream.png",
         "versions":  [
                          {
+                             "version":  "0.6.0.0",
+                             "changelog":  "Video steps down to a lower bitrate when the connection can\u0027t keep up, instead of freezing (web and Android, managed users)",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://github.com/AHouseOfBards/CleanStream/releases/download/v0.6.0.0/cleanstream_0.6.0.0.zip",
+                             "checksum":  "dca3bb3c425511956896cfe50e1c3b83",
+                             "timestamp":  "2026-12-13T07:38:50Z"
+                         },
+                         {
                              "version":  "0.5.0.0",
                              "changelog":  "Big files start much faster: FFmpeg looks at 5 seconds of the file instead of up to 200 seconds or 1 GB (Mode On, ticked users).",
                              "targetAbi":  "12.0.0.0",
