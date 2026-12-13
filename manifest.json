@@ -9,6 +9,14 @@
         "imageUrl":  "https://raw.githubusercontent.com/AHouseOfBards/Campground-Jellyfin/main/images/cleanstream.png",
         "versions":  [
                          {
+                             "version":  "0.5.0.0",
+                             "changelog":  "Big files start much faster: FFmpeg looks at 5 seconds of the file instead of up to 200 seconds or 1 GB (Mode On, ticked users).",
+                             "targetAbi":  "12.0.0.0",
+                             "sourceUrl":  "https://github.com/AHouseOfBards/CleanStream/releases/download/v0.5.0.0/cleanstream_0.5.0.0.zip",
+                             "checksum":  "16fdbc9a1d2e0c6457407dea3936a497",
+                             "timestamp":  "2026-12-13T07:09:28Z"
+                         },
+                         {
                              "version":  "0.4.4.0",
                              "changelog":  "Startup times now show when Jellyfin starting its transcoder was the slow part, instead of blaming the app and the network\nSessions list which errors the web player hit and how many of each",
                              "targetAbi":  "12.0.0.0",
