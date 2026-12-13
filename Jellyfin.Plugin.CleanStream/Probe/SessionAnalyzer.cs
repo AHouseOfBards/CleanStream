@@ -21,7 +21,7 @@ public static class SessionAnalyzer
         var bySession = new Dictionary<string, List<JsonObject>>();
         foreach (var e in events)
         {
-            if (Str(e, "playSessionId") is { Length: > 0 } ps && Str(e, "kind") is "delivery" or "start" or "progress" or "stop" or "player")
+            if (Str(e, "playSessionId") is { Length: > 0 } ps && Str(e, "kind") is "delivery" or "start" or "progress" or "stop" or "player" or "stream")
             {
                 if (!bySession.TryGetValue(ps, out var list))
                 {
@@ -207,6 +207,9 @@ public static class SessionAnalyzer
             // What the web player itself last said (cleanstream.js): the browser's own buffer and bandwidth, which
             // nginx buffering hides from the server-side figures above.
             ["player"] = events.LastOrDefault(e => Str(e, "kind") == "player")?.DeepClone(),
+
+            // What CleanStream last did to the stream Jellyfin started (Streams/TranscodeManagerWrapper).
+            ["stream"] = events.LastOrDefault(e => Str(e, "kind") == "stream")?.DeepClone(),
         };
     }
 

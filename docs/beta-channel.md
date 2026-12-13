@@ -23,12 +23,18 @@ Jellyfin 12.0 or newer.
 The beta records how each app asks for and plays video, finds playback problems and explains them. See
 [the API](api.md) for what it records and how to read it.
 
-From 0.4 it can also give the web player a bigger buffer, so a short drop in the connection doesn't freeze the picture.
-That happens only when Mode is **On**, and only for the users ticked under **Only manage these users**. With nobody
-ticked, it changes nothing for anyone. In **Watch only** (the default) it records what it would do and changes
-nothing. It works in Chrome, Edge, Firefox and the Jellyfin Android app's web player. The TV apps use their own
-players, so they aren't affected. To keep it out of one browser, open Jellyfin
-once with `?campground=off:cleanstream` at the end of the address.
+It can also change playback, but only when Mode is **On**, and only for the users ticked under **Only manage these
+users**. With nobody ticked, it changes nothing for anyone. In **Watch only** (the default) it records what it would do
+and changes nothing.
+
+- **Fast start** (0.5, every app): Jellyfin lets FFmpeg read up to 200 seconds or 1 GB of a file before a stream
+  starts. On big files with picture subtitles it reads the whole 1 GB. CleanStream cuts that to 5 seconds. In a test
+  on a 4K remux, the first segment came after 1.2 seconds instead of 134. If a file won't start that way, it starts
+  the normal way.
+- **Bigger buffer in the browser** (0.4): a short drop in the connection doesn't freeze the picture. It works in
+  Chrome, Edge, Firefox and the Jellyfin Android app's web player. The TV apps use their own players, so they aren't
+  affected. To keep it out of one browser, open Jellyfin once with `?campground=off:cleanstream` at the end of the
+  address.
 
 ## Leaving
 

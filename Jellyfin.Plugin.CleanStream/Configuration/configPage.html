@@ -166,6 +166,16 @@
                         <div id="csUsers" class="cs-users cs-muted">Loading users…</div>
                     </div>
                     <div class="cs-card">
+                        <h3>Starting a stream</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label"><input id="csFastStart" type="checkbox" is="emby-checkbox" /><span>Fast start</span></label>
+                            <div class="fieldDescription checkboxFieldDescription">Before a stream starts, Jellyfin lets FFmpeg read up to 200 seconds or 1 GB of the file.
+                                On big files with picture subtitles it reads all of it, which can take half a minute. This reads 5 seconds instead;
+                                Jellyfin already knows what's in the file. If a file won't start that way, it starts the normal way.
+                                Works for every app. In Watch only it records what it would do and changes nothing.</div>
+                        </div>
+                    </div>
+                    <div class="cs-card">
                         <h3>Web player</h3>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label"><input id="csWebBuffer" type="checkbox" is="emby-checkbox" /><span>Bigger buffer in the browser</span></label>
@@ -326,6 +336,12 @@
                     td.appendChild(t);
                     if (x.startup.slowest) { td.appendChild(el('div', 'Most of the wait: ' + x.startup.slowest.what + ' (' + secs(x.startup.slowest.ms) + ').', 'cs-muted')); }
                 }
+                if (x.stream && x.stream.change === 'probe') {
+                    var st = x.stream, sizes = st.probeSecTo + ' s of the file before starting, not up to ' + st.probeSecFrom + ' s.';
+                    td.appendChild(el('div', st.skipped ? 'Normal start: ' + st.skipped + '.'
+                        : st.action === 'apply' ? 'Fast start: FFmpeg read ' + sizes
+                        : 'With Mode On, FFmpeg would read ' + sizes, 'cs-muted'));
+                }
                 td.appendChild(el('div', (x.drive ? 'File on ' + x.drive + '. ' : '') + (x.managed === true ? 'This user is managed.' : x.managed === false ? 'This user isn\'t managed.' : ''), 'cs-muted'));
             }
 
@@ -451,6 +467,7 @@
                 return ApiClient.getPluginConfiguration(pluginId).then(function (c) {
                     $('#csMode').value = c.Mode === 'Off' || c.Mode === 'On' ? c.Mode : 'WatchOnly';
                     $('#csWebBuffer').checked = c.WebBuffer !== false;
+                    $('#csFastStart').checked = c.FastStart !== false;
                     managed = c.ManagedUserIds || [];
                     $('#csCaptureIncidents').checked = c.CaptureIncidents !== false;
                     $('#csStoreRealAddresses').checked = !!c.StoreRealAddresses;
@@ -498,6 +515,7 @@
                     c.Mode = $('#csMode').value;
                     c.ManagedUserIds = Array.prototype.map.call(page.querySelectorAll('.csUser:checked'), function (i) { return i.value; });
                     c.WebBuffer = $('#csWebBuffer').checked;
+                    c.FastStart = $('#csFastStart').checked;
                     c.CaptureIncidents = $('#csCaptureIncidents').checked;
                     c.StoreRealAddresses = $('#csStoreRealAddresses').checked;
                     c.RecordPlaybackInfo = $('#csRecordPlaybackInfo').checked;

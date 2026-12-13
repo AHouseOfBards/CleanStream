@@ -45,6 +45,12 @@ and the route answers for that user only.
 | `GET /web/index.html` | One `<script defer>` tag for `/CleanStream/web/cleanstream.js`, added by the Campground injector (one plugin rewrites the page for all of them). | `?campground=off:cleanstream` in the browser; Mode **Off** makes the script do nothing. | The script does nothing without the Campground runtime, webpack's chunk loader or a config answer, or if hls.js has already loaded. |
 | Web player (hls.js, in the browser) | For managed users with **Bigger buffer in the browser** on and Mode **On**: `maxMaxBufferLength` goes up to 30 s from Jellyfin's 6 s at 25 Mbps and up. hls.js still holds the buffer to 60 MB, so a high bitrate gets fewer seconds, never more memory. Only players that use hls.js: Chrome, Edge, Firefox and the Android app's web player. LG and Samsung TV apps use the TV's own player (jellyfin-web `htmlMediaHelper.js`), and native apps never load the page. | The settings above; `?campground=off:cleanstream`. | Watch only changes nothing and reports what it would set. Every other user gets Jellyfin's player untouched. |
 
+CleanStream also changes this Jellyfin service:
+
+| Service | Change | Opt-out | Do-no-harm |
+|---|---|---|---|
+| `ITranscodeManager.StartFfMpeg` (every HLS and progressive stream, all apps) | For managed users with **Fast start** on and Mode **On**: FFmpeg's `-analyzeduration` drops from Jellyfin's 200 s to 5 s, FFmpeg's own default. Only for local files in a container with a stream header (MKV, MP4, MOV, WebM) whose video and audio Jellyfin's library scan already knows, and never when picture subtitles are burned in. Nothing else in the command changes. | **Fast start** off; Mode **Off** or **Watch only**; untick the user. | If FFmpeg stops before its first segment, Jellyfin's own command starts at once and that file keeps it until Jellyfin restarts. The managed-user check has 500 ms, then the stream starts as stock. Every other call goes straight to Jellyfin's manager. |
+
 CleanStream also watches these routes and changes nothing in them:
 
 | Route | What it records | Registered type |
@@ -103,6 +109,7 @@ e-mail addresses are removed before anything is stored. Deleting a Jellyfin user
 | `delivery` | One video response: path, play session, segment, status, bytes, time to first byte, total time. |
 | `image` | One artwork response, timed the same way. |
 | `incident` | An incident, as `GET /cleanstream/incidents/{id}` returns it. |
+| `stream` | CleanStream at the start of an FFmpeg run for a managed user: `playSessionId`, `mediaSourceId`, `change` (`probe`), `action` (`apply` or `watch`), `probeSecFrom` and `probeSecTo`, or `skipped` with the reason it kept Jellyfin's command. The latest one shows as `stream` on its session. |
 | `player` | A web player report: `bufferAheadSec`, `bandwidthBps`, `levelBitrate`, `maxBufferSec`, `targetBufferSec`, `action`, `waiting`, `errors`, `fatalError`, `errorDetails` (hls.js error name to count, at most 10), `droppedFrames`, `hlsVersion`. The latest one shows as `player` on its session. |
 
 ## Incidents
