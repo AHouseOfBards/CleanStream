@@ -42,6 +42,24 @@ public class SetupAdvisorTests
         Assert.Equal(CheckLevel.Ok, SetupAdvisor.ProxyTraffic(false, 0).Level);
     }
 
+    // A real server (2026-12-12) had BetterPlay 0.1.0.0 still active next to CleanStream 0.4.1.0: the settings page
+    // saved into BetterPlay, so Mode and the ticked users never reached CleanStream.
+    [Fact]
+    public void An_old_copy_still_active_is_a_problem_that_names_it()
+    {
+        var c = SetupAdvisor.OldCopies(new[] { ("BetterPlay", "0.1.0.0", true), ("BetterPlay", "0.2.0.0", false) });
+        Assert.Equal(CheckLevel.Problem, c.Level);
+        Assert.Contains("BetterPlay 0.1.0.0", c.Detail);
+        Assert.DoesNotContain("0.2.0.0", c.Detail);
+    }
+
+    [Fact]
+    public void Old_copies_that_are_superseded_or_absent_are_fine()
+    {
+        Assert.Equal(CheckLevel.Ok, SetupAdvisor.OldCopies(new[] { ("BetterPlay", "0.2.0.0", false) }).Level);
+        Assert.Equal(CheckLevel.Ok, SetupAdvisor.OldCopies(Array.Empty<(string, string, bool)>()).Level);
+    }
+
     [Fact]
     public void Typos_in_the_managed_users_are_reported()
     {

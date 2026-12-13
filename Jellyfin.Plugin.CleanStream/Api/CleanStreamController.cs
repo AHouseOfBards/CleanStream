@@ -184,6 +184,14 @@ public class CleanStreamController : ControllerBase
         });
         TryAdd(checks, () => new[] { SetupAdvisor.RemoteLimit(_config.Configuration.RemoteClientBitrateLimit) });
         TryAdd(checks, () => SetupAdvisor.OtherPlugins(_plugins.Plugins.Select(p => p.Name)).ToArray());
+        TryAdd(checks, () =>
+        {
+            var self = typeof(Plugin).Assembly.GetName().Version;
+            var others = _plugins.Plugins
+                .Where(p => p.Id == Plugin.Instance?.Id && !(p.Name == "CleanStream" && p.Version == self))
+                .Select(p => (p.Name, p.Version.ToString(), p.Instance is not null && p.Manifest.Status is MediaBrowser.Model.Plugins.PluginStatus.Active));
+            return new[] { SetupAdvisor.OldCopies(others) };
+        });
         return SetupAdvisor.ToJson(checks);
     }
 
